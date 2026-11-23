@@ -29,12 +29,47 @@ add_action('init', function () {
     'rewrite' => ['slug' => 'rd/insights'],
   ]);
 
-  // 事例投稿専用カテゴリ
-  register_taxonomy('case_category', 'case_post', [
-    'label' => '事例カテゴリー',
+  // Case投稿（事例）
+  register_post_type('case_post', [
+    'label' => 'Case投稿',
+    'public' => true,
+    'menu_position' => 8,
+    'menu_icon' => 'dashicons-admin-post',
+    'supports' => ['thumbnail', 'title', 'editor'],
+    'has_archive' => true,
+    'show_in_rest' => true,
+    'rewrite' => ['slug' => 'case'],
+  ]);
+
+  // Case投稿専用カテゴリ（1次・2次・3次）
+  // URLは /case/{1次}/{2次}/{3次}/{投稿スラッグ}/ 。2次・3次は1次ごとに同じスラッグ（bootup など）を使うため、
+  // 1つの階層カテゴリーにすると「スラッグ重複不可」の制約でスラッグに連番が付いてしまう。そのため1次・2次・3次を別のタクソノミーにしている
+  // 内部名：1次 = case_sector（セクター）、2次 = case_function（事業部）、3次 = case_service（サービス）
+  // ※ 登録順（1次→2次→3次）は taxonomy-case_sector.php が選ばれる条件になるので変えないこと
+  // 1次カテゴリー（セクター）：startup / corporate / individual
+  register_taxonomy('case_sector', 'case_post', [
+    'label' => 'Case 1次カテゴリー',
     'hierarchical' => true,
     'show_in_rest' => true,
     'rewrite' => ['slug' => 'case'],
+  ]);
+
+  // 2次カテゴリー（事業部）：growth-capital / experience-design / advanced-tech / people-architect / integrate-systems
+  // 単独の一覧ページは持たず、/case/{1次}/{2次}/ で1次と組み合わせて表示する（リライトルールは custom_case_rewrite()）
+  register_taxonomy('case_function', 'case_post', [
+    'label' => 'Case 2次カテゴリー（事業部）',
+    'hierarchical' => true,
+    'show_in_rest' => true,
+    'rewrite' => false,
+  ]);
+
+  // 3次カテゴリー（サービス）：bootup / bootup-listingon / beyond-borders / pennyshot-club
+  // 単独の一覧ページは持たず、/case/{1次}/{2次}/{3次}/ で1次・2次と組み合わせて表示する
+  register_taxonomy('case_service', 'case_post', [
+    'label' => 'Case 3次カテゴリー（サービス）',
+    'hierarchical' => true,
+    'show_in_rest' => true,
+    'rewrite' => false,
   ]);
 
   // メディア投稿専用カテゴリ
@@ -170,6 +205,55 @@ add_action('manage_rd_media_post_posts_custom_column', function($column, $post_i
 
 
 /*----------------------------------------------------------*/
+/* 管理画面：Case投稿一覧にカテゴリ・サムネイル・スラッグパス列を追加 */
+/*----------------------------------------------------------*/
+add_filter('manage_case_post_posts_columns', function($columns) {
+  $new_columns = array();
+  foreach ($columns as $key => $value) {
+    $new_columns[$key] = $value;
+    if ($key === 'cb') {
+      $new_columns['thumbnail'] = 'サムネイル';
+    }
+    if ($key === 'title') {
+      $new_columns['slug_path'] = 'スラッグパス';
+      $new_columns['case_sector'] = '1次カテゴリー';
+      $new_columns['case_function'] = '2次カテゴリー';
+      $new_columns['case_service'] = '3次カテゴリー';
+    }
+  }
+  return $new_columns;
+});
+
+add_action('manage_case_post_posts_custom_column', function($column, $post_id) {
+  if ($column === 'thumbnail') {
+    $thumbnail = get_the_post_thumbnail($post_id, [60, 60]);
+    echo $thumbnail ? $thumbnail : '—';
+  }
+  if ($column === 'slug_path') {
+    $terms = get_case_post_terms($post_id);
+    $post  = get_post($post_id);
+    if (count($terms) === 3 && $post) {
+      echo esc_html(get_case_term_path($terms) . $post->post_name . '/');
+    } else {
+      // 1次〜3次がそろっていないと /case/ 配下のURLにならない（post_type_link のフィルター参照）
+      echo '—（1次〜3次カテゴリーを設定してください）';
+    }
+  }
+  if (in_array($column, array('case_sector', 'case_function', 'case_service'), true)) {
+    $terms = get_the_terms($post_id, $column);
+    if (!empty($terms) && !is_wp_error($terms)) {
+      $term_names = array_map(function($term) {
+        return $term->name;
+      }, $terms);
+      echo esc_html(implode(', ', $term_names));
+    } else {
+      echo '—';
+    }
+  }
+}, 10, 2);
+
+
+/*----------------------------------------------------------*/
 /* ニュース一覧ページ　URL変更 */
 /*----------------------------------------------------------*/
 // 標準投稿に /news/ のアーカイブを追加
@@ -236,6 +320,63 @@ function custom_news_rewrite()
 
 add_action('init', 'custom_news_rewrite');
 
+// Case投稿のリライトルール
+// /case/ 配下は階層の数（1〜4）だけでページの種類を判定するため、ページ送り（/page/2/）のルールを先に登録する
+// （先に登録しないと /case/page/2/ が「1次=page・2次=2」の一覧として扱われてしまう）
+function custom_case_rewrite()
+{
+  // ページ送り：/case/page/2/、/case/{1次}/page/2/、/case/{1次}/{2次}/page/2/、/case/{1次}/{2次}/{3次}/page/2/
+  add_rewrite_rule(
+    '^case/page/([0-9]+)/?$',
+    'index.php?post_type=case_post&paged=$matches[1]',
+    'top'
+  );
+  add_rewrite_rule(
+    '^case/([^/]+)/page/([0-9]+)/?$',
+    'index.php?case_sector=$matches[1]&paged=$matches[2]',
+    'top'
+  );
+  add_rewrite_rule(
+    '^case/([^/]+)/([^/]+)/page/([0-9]+)/?$',
+    'index.php?case_sector=$matches[1]&case_function=$matches[2]&paged=$matches[3]',
+    'top'
+  );
+  add_rewrite_rule(
+    '^case/([^/]+)/([^/]+)/([^/]+)/page/([0-9]+)/?$',
+    'index.php?case_sector=$matches[1]&case_function=$matches[2]&case_service=$matches[3]&paged=$matches[4]',
+    'top'
+  );
+
+  // /case/{1次}/{2次}/{3次}/{投稿スラッグ}/ → Case個別記事
+  add_rewrite_rule(
+    '^case/([^/]+)/([^/]+)/([^/]+)/([^/]+)/?$',
+    'index.php?post_type=case_post&name=$matches[4]',
+    'top'
+  );
+
+  // /case/{1次}/{2次}/{3次}/ → 3次カテゴリ一覧
+  add_rewrite_rule(
+    '^case/([^/]+)/([^/]+)/([^/]+)/?$',
+    'index.php?case_sector=$matches[1]&case_function=$matches[2]&case_service=$matches[3]',
+    'top'
+  );
+
+  // /case/{1次}/{2次}/ → 2次カテゴリ一覧
+  add_rewrite_rule(
+    '^case/([^/]+)/([^/]+)/?$',
+    'index.php?case_sector=$matches[1]&case_function=$matches[2]',
+    'top'
+  );
+
+  // /case/{1次}/ → 1次カテゴリ一覧
+  add_rewrite_rule(
+    '^case/([^/]+)/?$',
+    'index.php?case_sector=$matches[1]',
+    'top'
+  );
+}
+add_action('init', 'custom_case_rewrite');
+
 // 投稿URLの生成を /news/カテゴリ/投稿名/ に変更
 add_filter('post_link', function ($url, $post) {
   if ($post->post_type !== 'post') return $url;
@@ -263,6 +404,102 @@ add_filter('post_type_link', function ($url, $post) {
   $term_slug = $terms[0]->slug;
   return home_url('/rd/insights/' . $term_slug . '/' . $post->post_name . '/');
 }, 10, 2);
+
+// case_postのURLを /case/{1次}/{2次}/{3次}/投稿名/ に変更
+// 1次〜3次のどれかが未設定の場合は、/case/ 配下のルール（階層の数で判定）と重ならないよう ?post_type=case_post&p=ID のURLにする
+add_filter('post_type_link', function ($url, $post) {
+  if ($post->post_type !== 'case_post') return $url;
+  $terms = get_case_post_terms($post->ID);
+  if (count($terms) !== 3 || $post->post_name === '') {
+    return add_query_arg(array('post_type' => 'case_post', 'p' => $post->ID), home_url('/'));
+  }
+  return home_url(get_case_term_path($terms) . $post->post_name . '/');
+}, 10, 2);
+
+
+/*----------------------------------------------------------*/
+/* Case投稿：カテゴリーの取得・URL生成 */
+/*----------------------------------------------------------*/
+// Case投稿のカテゴリー（1次→2次→3次）のタクソノミー名
+function get_case_taxonomies()
+{
+  return array('case_sector', 'case_function', 'case_service');
+}
+
+// 投稿に設定された 1次・2次・3次カテゴリーを上の階層から順に取得（各階層とも最初の1つ）
+// 戻り値：array('case_sector' => WP_Term, 'case_function' => WP_Term, 'case_service' => WP_Term)
+// 上の階層が未設定の場合、それより下の階層は取得しない（URLのパスを作れないため）
+function get_case_post_terms($post_id)
+{
+  $result = array();
+  foreach (get_case_taxonomies() as $taxonomy) {
+    $terms = get_the_terms($post_id, $taxonomy);
+    if (empty($terms) || is_wp_error($terms)) break;
+    $result[$taxonomy] = $terms[0];
+  }
+  return $result;
+}
+
+// カテゴリーの配列（上の階層から順）から一覧ページのパスを作る
+// 例：startup・growth-capital → /case/startup/growth-capital/
+function get_case_term_path($terms)
+{
+  $slugs = array_map(function ($term) {
+    return $term->slug;
+  }, array_values($terms));
+  return '/case/' . (empty($slugs) ? '' : implode('/', $slugs) . '/');
+}
+
+// 絞り込み条件（上の階層のカテゴリー）に当てはまる公開記事があるカテゴリーを、作成順で取得
+// 例：get_case_terms('case_function', array('case_sector' => 'startup')) → startup の記事に設定されている2次カテゴリー
+// 一覧ページのタブなどで、記事0件のリンク先が表示されないようにする
+function get_case_terms($taxonomy, $filters = array())
+{
+  $tax_query = array();
+  foreach ($filters as $filter_taxonomy => $slug) {
+    $tax_query[] = array(
+      'taxonomy' => $filter_taxonomy,
+      'field'    => 'slug',
+      'terms'    => $slug,
+    );
+  }
+
+  $post_ids = get_posts(array(
+    'post_type'      => 'case_post',
+    'posts_per_page' => -1,
+    'fields'         => 'ids',
+    'no_found_rows'  => true,
+    'tax_query'      => $tax_query,
+  ));
+  if (empty($post_ids)) return array();
+
+  $terms = wp_get_object_terms($post_ids, $taxonomy);
+  if (is_wp_error($terms)) return array();
+
+  // 複数の記事に同じカテゴリーが付いている場合の重複を除き、作成順に並べる
+  $unique_terms = array();
+  foreach ($terms as $term) {
+    $unique_terms[$term->term_id] = $term;
+  }
+  ksort($unique_terms);
+  return array_values($unique_terms);
+}
+
+// /case/{1次}/{2次}/、/case/{1次}/{2次}/{3次}/ で、存在しない2次・3次カテゴリーのURLは 404 にする
+// （1次カテゴリーが存在すると、2次・3次が存在しなくても1次の一覧として表示されてしまうため）
+add_action('template_redirect', function () {
+  if (!is_tax('case_sector')) return;
+  foreach (array('case_function', 'case_service') as $taxonomy) {
+    $slug = get_query_var($taxonomy);
+    if ($slug !== '' && !get_term_by('slug', $slug, $taxonomy)) {
+      global $wp_query;
+      $wp_query->set_404();
+      status_header(404);
+      nocache_headers();
+      return;
+    }
+  }
+});
 
 
 /*----------------------------------------------------------*/
@@ -397,13 +634,13 @@ add_action('admin_footer-post-new.php', 'limit_category_to_one');
 
 
 /*----------------------------------------------------------*/
-/* 事例紹介（case）：投稿タイプ・タクソノミー登録 */
+/* 事例（case）：投稿タイプ・タクソノミー登録 */
 /*----------------------------------------------------------*/
 // add_action('init', function () {
 
-//   // 事例紹介
+//   // 事例
 //   register_post_type('case', [
-//     'label' => '事例紹介投稿',
+//     'label' => '事例投稿',
 //     'public' => true,
 //     'menu_position' => 7,
 //     'menu_icon' => 'dashicons-admin-post',
@@ -443,7 +680,7 @@ add_action('admin_footer-post-new.php', 'limit_category_to_one');
 
 
 /*----------------------------------------------------------*/
-/* 事例紹介：タームの初期登録 */
+/* 事例：タームの初期登録 */
 /*----------------------------------------------------------*/
 // add_action('init', function () {
 
@@ -482,7 +719,7 @@ add_action('admin_footer-post-new.php', 'limit_category_to_one');
 
 
 /*----------------------------------------------------------*/
-/* 事例紹介：パーマリンクを /case/{sector}/{service}/{program}/{投稿名}/ に変更 */
+/* 事例：パーマリンクを /case/{sector}/{service}/{program}/{投稿名}/ に変更 */
 /*----------------------------------------------------------*/
 // add_filter('post_type_link', function ($url, $post) {
 //   if ($post->post_type !== 'case') return $url;
