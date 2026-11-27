@@ -215,10 +215,11 @@ add_filter('manage_case_post_posts_columns', function($columns) {
       $new_columns['thumbnail'] = 'サムネイル';
     }
     if ($key === 'title') {
+      // カテゴリー列は記事URL（/case/{1次}/{3次}/投稿名/）に使う 1次・3次を先に並べる
       $new_columns['slug_path'] = 'スラッグパス';
       $new_columns['case_sector'] = '1次カテゴリー';
-      $new_columns['case_function'] = '2次カテゴリー';
-      $new_columns['case_service'] = '3次カテゴリー';
+      $new_columns['case_service'] = '3次カテゴリー（サービス）';
+      $new_columns['case_function'] = '2次カテゴリー（機能・領域）';
     }
   }
   return $new_columns;
