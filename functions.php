@@ -230,13 +230,13 @@ add_action('manage_case_post_posts_custom_column', function($column, $post_id) {
     echo $thumbnail ? $thumbnail : '—';
   }
   if ($column === 'slug_path') {
-    $terms = get_case_post_terms($post_id);
+    $terms = get_case_post_url_terms($post_id);
     $post  = get_post($post_id);
-    if (count($terms) === 3 && $post) {
+    if (!empty($terms) && $post) {
       echo esc_html(get_case_term_path($terms) . $post->post_name . '/');
     } else {
-      // 1次〜3次がそろっていないと /case/ 配下のURLにならない（post_type_link のフィルター参照）
-      echo '—（1次〜3次カテゴリーを設定してください）';
+      // 1次・3次がそろっていないと /case/ 配下のURLにならない（post_type_link のフィルター参照）
+      echo '—（1次・3次カテゴリーを設定してください）';
     }
   }
   if (in_array($column, array('case_sector', 'case_function', 'case_service'), true)) {
@@ -321,11 +321,11 @@ function custom_news_rewrite()
 add_action('init', 'custom_news_rewrite');
 
 // Case投稿のリライトルール
-// /case/ 配下は階層の数（1〜4）だけでページの種類を判定するため、ページ送り（/page/2/）のルールを先に登録する
+// /case/ 配下は階層の数（1〜3）だけでページの種類を判定するため、ページ送り（/page/2/）のルールを先に登録する
 // （先に登録しないと /case/page/2/ が「1次=page・2次=2」の一覧として扱われてしまう）
 function custom_case_rewrite()
 {
-  // ページ送り：/case/page/2/、/case/{1次}/page/2/、/case/{1次}/{2次}/page/2/、/case/{1次}/{2次}/{3次}/page/2/
+  // ページ送り：/case/page/2/、/case/{1次}/page/2/、/case/{1次}/{2次}/page/2/
   add_rewrite_rule(
     '^case/page/([0-9]+)/?$',
     'index.php?post_type=case_post&paged=$matches[1]',
@@ -341,23 +341,11 @@ function custom_case_rewrite()
     'index.php?case_sector=$matches[1]&case_function=$matches[2]&paged=$matches[3]',
     'top'
   );
-  add_rewrite_rule(
-    '^case/([^/]+)/([^/]+)/([^/]+)/page/([0-9]+)/?$',
-    'index.php?case_sector=$matches[1]&case_function=$matches[2]&case_service=$matches[3]&paged=$matches[4]',
-    'top'
-  );
 
-  // /case/{1次}/{2次}/{3次}/{投稿スラッグ}/ → Case個別記事
-  add_rewrite_rule(
-    '^case/([^/]+)/([^/]+)/([^/]+)/([^/]+)/?$',
-    'index.php?post_type=case_post&name=$matches[4]',
-    'top'
-  );
-
-  // /case/{1次}/{2次}/{3次}/ → 3次カテゴリ一覧
+  // /case/{1次}/{3次}/{投稿スラッグ}/ → Case個別記事
   add_rewrite_rule(
     '^case/([^/]+)/([^/]+)/([^/]+)/?$',
-    'index.php?case_sector=$matches[1]&case_function=$matches[2]&case_service=$matches[3]',
+    'index.php?post_type=case_post&name=$matches[3]',
     'top'
   );
 
@@ -405,16 +393,23 @@ add_filter('post_type_link', function ($url, $post) {
   return home_url('/rd/insights/' . $term_slug . '/' . $post->post_name . '/');
 }, 10, 2);
 
-// case_postのURLを /case/{1次}/{2次}/{3次}/投稿名/ に変更
-// 1次〜3次のどれかが未設定の場合は、/case/ 配下のルール（階層の数で判定）と重ならないよう ?post_type=case_post&p=ID のURLにする
-add_filter('post_type_link', function ($url, $post) {
+// case_postのURLを /case/{1次}/{3次}/投稿名/ に変更（2次はURLに含めない）
+// 1次・3次のどちらかが未設定の場合は、/case/ 配下のルール（階層の数で判定）と重ならないよう ?post_type=case_post&p=ID のURLにする
+// $leavename が true のとき（投稿編集画面のパーマリンク欄）は、スラッグ部分を %case_post% のまま返す。
+// こうしないと編集画面でスラッグが編集できない（WordPressは %case_post% の部分を「編集できるスラッグ」として扱うため）
+add_filter('post_type_link', function ($url, $post, $leavename) {
   if ($post->post_type !== 'case_post') return $url;
-  $terms = get_case_post_terms($post->ID);
-  if (count($terms) !== 3 || $post->post_name === '') {
+  $terms = get_case_post_url_terms($post->ID);
+  // 編集画面で1次・3次が未保存のときは、WordPress標準の /case/%case_post%/ をそのまま返す
+  // （目印の %case_post% が入っているので、カテゴリーを保存する前でもスラッグを編集できる）
+  if ($leavename && empty($terms)) return $url;
+  $slug  = $leavename ? '%case_post%' : $post->post_name;
+  // 未公開の記事はスラッグが空のことがある（公開時に決まる）
+  if (empty($terms) || $slug === '') {
     return add_query_arg(array('post_type' => 'case_post', 'p' => $post->ID), home_url('/'));
   }
-  return home_url(get_case_term_path($terms) . $post->post_name . '/');
-}, 10, 2);
+  return home_url(get_case_term_path($terms) . $slug . '/');
+}, 10, 3);
 
 
 /*----------------------------------------------------------*/
@@ -440,7 +435,20 @@ function get_case_post_terms($post_id)
   return $result;
 }
 
-// カテゴリーの配列（上の階層から順）から一覧ページのパスを作る
+// 記事URL（/case/{1次}/{3次}/投稿名/）に使うカテゴリーを取得（各カテゴリーとも最初の1つ）
+// 戻り値：array('case_sector' => WP_Term, 'case_service' => WP_Term)。どちらかが未設定なら空の配列
+function get_case_post_url_terms($post_id)
+{
+  $result = array();
+  foreach (array('case_sector', 'case_service') as $taxonomy) {
+    $terms = get_the_terms($post_id, $taxonomy);
+    if (empty($terms) || is_wp_error($terms)) return array();
+    $result[$taxonomy] = $terms[0];
+  }
+  return $result;
+}
+
+// カテゴリーの配列（上の階層から順）からパスを作る
 // 例：startup・growth-capital → /case/startup/growth-capital/
 function get_case_term_path($terms)
 {
