@@ -3571,3 +3571,10 @@ body:has(> .rd-children) {
     font-size: 2.4rem;
   }
 }
+
+.case-card .case-card__terms {
+  padding-top: 8px;
+  border-top: solid 1px #CCCCCC;
+  color: #787878;
+  line-height: 1.6;
+}

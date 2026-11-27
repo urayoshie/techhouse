@@ -4067,3 +4067,15 @@ body:has(> .rd-children) {
         }
     }
 }
+
+
+// Case（事例）一覧カード（template-parts/case/card.php）
+// .case-card は Case の一覧カードにだけ付けているので、他のページには影響しない
+.case-card {
+    .case-card__terms {
+        padding-top: 8px;
+        border-top: solid 1px #CCCCCC;
+        color: #787878;
+        line-height: 1.6;
+    }
+}

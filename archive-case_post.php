@@ -104,23 +104,7 @@
 
               <ul class="archive__list mt-24 pb-4">
                 <?php while ($query->have_posts()) : $query->the_post(); ?>
-                  <li class="archive__item">
-                    <a href="<?php the_permalink(); ?>">
-                      <div class="archive__item__wrapper">
-                        <!-- サムネイル -->
-                        <div class="thumbnail">
-                          <?php if (has_post_thumbnail()) : ?>
-                            <?php the_post_thumbnail(''); ?>
-                          <?php else : ?>
-                            <img src="<?php echo get_template_directory_uri(); ?>/assets/images/common/no-image.png" alt="">
-                          <?php endif; ?>
-                        </div>
-
-                        <!-- タイトル -->
-                        <p class="title bold mt-12 line-height-15"><?php the_title(); ?></p>
-                      </div>
-                    </a>
-                  </li>
+                  <?php get_template_part('template-parts/case/card'); ?>
                 <?php endwhile; ?>
                 <?php wp_reset_postdata(); ?>
               </ul>
