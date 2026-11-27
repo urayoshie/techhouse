@@ -78,12 +78,21 @@ $terms = get_case_terms('case_sector');
         <!-- .case_section__cat-title・.filter_btn は common.scss の既存スタイル（旧試作で用意されていたもの）を使用 -->
         <div class="case_section__cat-title mt-60">
           <h2><?php echo esc_html($current_sector->name); ?></h2>
-          <!-- 絞り込みモーダルを開くボタン（モーダルは今後追加） -->
-          <button class="filter_btn" type="button">
+          <!-- 絞り込みモーダルを開くボタン -->
+          <?php
+          // この1次カテゴリーに公開記事が1件もないときは、ボタンを非活性（disabled）にする
+          // ※ 絞り込み結果の件数ではなく、1次カテゴリー全体の公開記事数（$current_sector->count）で判定する
+          // ※ 非活性ではなく非表示にする可能性あり。その場合は $has_case_posts が false のときにボタンを出力しないようにする
+          $has_case_posts = ($current_sector->count > 0);
+          ?>
+          <button class="filter_btn" type="button" <?php disabled(!$has_case_posts); ?>>
             <img src="<?php echo get_template_directory_uri(); ?>/assets/images/case/filter_alt.svg" alt="">
             <p class="medium">絞り込み</p>
           </button>
         </div>
+
+        <!-- 絞り込みモーダル -->
+        <?php get_template_part('template-parts/case/filter-modal', null, array('sector' => $current_sector)); ?>
 
         <!-- 記事リスト -->
         <?php if (have_posts()) : ?>
@@ -117,5 +126,8 @@ $terms = get_case_terms('case_sector');
   <?php get_sidebar('contact'); ?>
 
 </main>
+
+<!-- 絞り込みモーダルの動き（このページだけで読み込む） -->
+<script src="<?php echo get_template_directory_uri(); ?>/assets/js/case-filter.js" defer></script>
 
 <?php get_footer(); ?>

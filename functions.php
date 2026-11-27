@@ -456,6 +456,33 @@ function get_case_term_path($terms)
   return '/case/' . (empty($slugs) ? '' : implode('/', $slugs) . '/');
 }
 
+// 絞り込みモーダルに表示する2次・3次カテゴリーを、作成順で取得
+// 1次ごとに選べないカテゴリー（パス構成の資料で取り消し線になっているもの）は除く
+// 例：get_case_filter_terms('case_service', 'startup') → BootUp! / BootUp!×ListingOn! / PennyShot Club（Beyond Borders を除く）
+function get_case_filter_terms($taxonomy, $sector_slug)
+{
+  // 1次ごとに選べないカテゴリーのスラッグ（2次はすべての1次で選べるので指定なし）
+  $excluded = array(
+    'case_service' => array(
+      'startup'    => array('beyond-borders'),
+      'corporate'  => array('pennyshot-club'),
+      'individual' => array('pennyshot-club'),
+    ),
+  );
+  $excluded_slugs = isset($excluded[$taxonomy][$sector_slug]) ? $excluded[$taxonomy][$sector_slug] : array();
+
+  $terms = get_terms(array(
+    'taxonomy'   => $taxonomy,
+    'hide_empty' => false,
+    'orderby'    => 'term_id',
+  ));
+  if (is_wp_error($terms)) return array();
+
+  return array_values(array_filter($terms, function ($term) use ($excluded_slugs) {
+    return !in_array($term->slug, $excluded_slugs, true);
+  }));
+}
+
 // 絞り込み条件（上の階層のカテゴリー）に当てはまる公開記事があるカテゴリーを、作成順で取得
 // 例：get_case_terms('case_function', array('case_sector' => 'startup')) → startup の記事に設定されている2次カテゴリー
 // 一覧ページのタブなどで、記事0件のリンク先が表示されないようにする
@@ -554,7 +581,10 @@ add_filter('taxonomy_labels_rd_media_category', 'escape_label_for_aioseo_sitemap
 // ・/rd/insights/カテゴリスラッグ/：そのカテゴリーの公開記事が0件なら noindex
 // ・/rd/insights/：公開記事のあるカテゴリーが1つもなければ noindex
 // ・/rd/media/（R&Dの子ページ）：同上。記事0件のときは R&D Media のセクションが非表示になり中身がないため
+// ・/case/{1次}/（Case投稿の1次一覧）：その1次カテゴリーの公開記事が0件なら noindex
+// ・/case/（Case投稿の全記事一覧）：公開記事のある1次カテゴリーが1つもなければ noindex
 // 記事が入ると条件から外れ、AIOSEOの通常の設定（index）に戻る
+// ※ 記事0件のページも noindex になるだけで、画面は表示される（タブには公開記事のあるカテゴリーしか出さないので、タブからはリンクされない）
 add_filter('aioseo_robots_meta', function ($attributes) {
   if (is_tax('rd_media_category')) {
     $term = get_queried_object();
@@ -563,6 +593,15 @@ add_filter('aioseo_robots_meta', function ($attributes) {
     }
   } elseif (is_post_type_archive('rd_media_post') || is_page('rd/media')) {
     if (empty(get_rd_media_terms())) {
+      $attributes['noindex'] = 'noindex';
+    }
+  } elseif (is_tax('case_sector')) {
+    $term = get_queried_object();
+    if ($term instanceof WP_Term && $term->count === 0) {
+      $attributes['noindex'] = 'noindex';
+    }
+  } elseif (is_post_type_archive('case_post')) {
+    if (empty(get_case_terms('case_sector'))) {
       $attributes['noindex'] = 'noindex';
     }
   }

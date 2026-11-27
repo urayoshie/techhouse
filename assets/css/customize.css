@@ -3590,3 +3590,98 @@ body:has(> .rd-children) {
   font-size: 1.4rem;
   line-height: 1;
 }
+
+.case-insights .filter_modal__content {
+  padding: 32px 24px 24px;
+  border-radius: 16px;
+}
+.case-insights .filter_modal__header {
+  align-items: center;
+}
+.case-insights .filter_modal__title {
+  font-size: 2.4rem;
+  line-height: 1;
+}
+.case-insights .filter_modal__close {
+  position: relative;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: none;
+}
+.case-insights .filter_modal__close::before, .case-insights .filter_modal__close::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 18px;
+  height: 2px;
+  background-color: var(--main-color);
+}
+.case-insights .filter_modal__close::before {
+  transform: translate(-50%, -50%) rotate(45deg);
+}
+.case-insights .filter_modal__close::after {
+  transform: translate(-50%, -50%) rotate(-45deg);
+}
+.case-insights .filter_modal__body {
+  margin-top: 32px;
+}
+.case-insights .filter_modal__group + .filter_modal__group {
+  margin-top: 32px;
+}
+.case-insights .filter_modal__group__title {
+  margin-bottom: 16px;
+}
+.case-insights .filter_modal__list {
+  gap: 12px;
+}
+.case-insights .filter_modal__footer {
+  margin-top: 32px;
+  gap: 16px;
+  border-top: none;
+}
+.case-insights .filter_tag {
+  padding: 10px 16px;
+  border-radius: 100px;
+  background-color: var(--white-color);
+  line-height: 1;
+}
+.case-insights .filter_tag.is-selected {
+  border-color: var(--main-color);
+  background-color: var(--main-color);
+  color: var(--white-color);
+}
+.case-insights .filter_clear_btn,
+.case-insights .filter_apply_btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 48px;
+  padding: 0 16px;
+  border-radius: 12px;
+  line-height: 1;
+}
+.case-insights .filter_clear_btn {
+  background-color: var(--white-color);
+}
+.case-insights .filter_apply_btn__count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 24px;
+  height: 24px;
+  padding: 0 6px;
+  border-radius: 100px;
+  background-color: var(--white-color);
+  color: var(--main-color);
+  font-size: 1.2rem;
+}
+
+.case-insights .filter_btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+.case-insights .filter_btn:disabled:hover {
+  opacity: 0.4;
+}
