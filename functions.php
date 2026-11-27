@@ -44,7 +44,7 @@ add_action('init', function () {
   // Case投稿専用カテゴリ（1次・2次・3次）
   // URLは /case/{1次}/{2次}/{3次}/{投稿スラッグ}/ 。2次・3次は1次ごとに同じスラッグ（bootup など）を使うため、
   // 1つの階層カテゴリーにすると「スラッグ重複不可」の制約でスラッグに連番が付いてしまう。そのため1次・2次・3次を別のタクソノミーにしている
-  // 内部名：1次 = case_sector（セクター）、2次 = case_function（事業部）、3次 = case_service（サービス）
+  // 内部名：1次 = case_sector（セクター）、2次 = case_function（機能・領域）、3次 = case_service（サービス）
   // ※ 登録順（1次→2次→3次）は taxonomy-case_sector.php が選ばれる条件になるので変えないこと
   // 1次カテゴリー（セクター）：startup / corporate / individual
   register_taxonomy('case_sector', 'case_post', [
@@ -54,17 +54,17 @@ add_action('init', function () {
     'rewrite' => ['slug' => 'case'],
   ]);
 
-  // 2次カテゴリー（事業部）：growth-capital / experience-design / advanced-tech / people-architect / integrate-systems
-  // 単独の一覧ページは持たず、/case/{1次}/{2次}/ で1次と組み合わせて表示する（リライトルールは custom_case_rewrite()）
+  // 2次カテゴリー（機能・領域）：growth-capital / experience-design / advanced-tech / people-architect / integrate-systems
+  // 2次の一覧ページは持たない。/case/{1次}/{2次}/ は /case/{1次}/ へリダイレクトする（custom_case_rewrite() と template_redirect）
   register_taxonomy('case_function', 'case_post', [
-    'label' => 'Case 2次カテゴリー（事業部）',
+    'label' => 'Case 2次カテゴリー（機能・領域）',
     'hierarchical' => true,
     'show_in_rest' => true,
     'rewrite' => false,
   ]);
 
   // 3次カテゴリー（サービス）：bootup / bootup-listingon / beyond-borders / pennyshot-club
-  // 単独の一覧ページは持たず、/case/{1次}/{2次}/{3次}/ で1次・2次と組み合わせて表示する
+  // 3次の一覧ページは持たない。/case/{1次}/{3次}/ は /case/{1次}/ へリダイレクトする（記事URLは /case/{1次}/{3次}/{投稿名}/）
   register_taxonomy('case_service', 'case_post', [
     'label' => 'Case 3次カテゴリー（サービス）',
     'hierarchical' => true,
@@ -325,7 +325,7 @@ add_action('init', 'custom_news_rewrite');
 // （先に登録しないと /case/page/2/ が「1次=page・2次=2」の一覧として扱われてしまう）
 function custom_case_rewrite()
 {
-  // ページ送り：/case/page/2/、/case/{1次}/page/2/、/case/{1次}/{2次}/page/2/
+  // ページ送り：/case/page/2/、/case/{1次}/page/2/
   add_rewrite_rule(
     '^case/page/([0-9]+)/?$',
     'index.php?post_type=case_post&paged=$matches[1]',
@@ -336,11 +336,6 @@ function custom_case_rewrite()
     'index.php?case_sector=$matches[1]&paged=$matches[2]',
     'top'
   );
-  add_rewrite_rule(
-    '^case/([^/]+)/([^/]+)/page/([0-9]+)/?$',
-    'index.php?case_sector=$matches[1]&case_function=$matches[2]&paged=$matches[3]',
-    'top'
-  );
 
   // /case/{1次}/{3次}/{投稿スラッグ}/ → Case個別記事
   add_rewrite_rule(
@@ -349,7 +344,9 @@ function custom_case_rewrite()
     'top'
   );
 
-  // /case/{1次}/{2次}/ → 2次カテゴリ一覧
+  // /case/{1次}/{2次}/、/case/{1次}/{3次}/ → 1次の一覧（/case/{1次}/）へリダイレクト（リダイレクト処理は template_redirect）
+  // 2次・3次の一覧ページは持たない（サイト内のリンクもない）。URLを直接入力されたときのためのルール
+  // ※ 2階層目は2次・3次のどちらのスラッグも受け取るが、受け渡し用の変数として case_function を使っている
   add_rewrite_rule(
     '^case/([^/]+)/([^/]+)/?$',
     'index.php?case_sector=$matches[1]&case_function=$matches[2]',
@@ -493,20 +490,26 @@ function get_case_terms($taxonomy, $filters = array())
   return array_values($unique_terms);
 }
 
-// /case/{1次}/{2次}/、/case/{1次}/{2次}/{3次}/ で、存在しない2次・3次カテゴリーのURLは 404 にする
-// （1次カテゴリーが存在すると、2次・3次が存在しなくても1次の一覧として表示されてしまうため）
+// /case/{1次}/{2次}/、/case/{1次}/{3次}/ を 1次の一覧 /case/{1次}/ へリダイレクトする
+// 例：/case/startup/experience-design/ → /case/startup/、/case/startup/bootup/ → /case/startup/
+// 1次が存在しない、または2階層目が2次・3次のどちらでもないURL（例：/case/startup/xxx/）は 404 にする
+// （そのままにすると、1次の一覧として表示されてしまうため）
 add_action('template_redirect', function () {
-  if (!is_tax('case_sector')) return;
-  foreach (array('case_function', 'case_service') as $taxonomy) {
-    $slug = get_query_var($taxonomy);
-    if ($slug !== '' && !get_term_by('slug', $slug, $taxonomy)) {
-      global $wp_query;
-      $wp_query->set_404();
-      status_header(404);
-      nocache_headers();
-      return;
-    }
+  $sector_slug = get_query_var('case_sector');
+  $sub_slug    = get_query_var('case_function'); // 2階層目のスラッグ（2次・3次のどちらか。custom_case_rewrite() 参照）
+  if ($sector_slug === '' || $sub_slug === '') return;
+
+  $sector = get_term_by('slug', $sector_slug, 'case_sector');
+  $sub    = get_term_by('slug', $sub_slug, 'case_function') ?: get_term_by('slug', $sub_slug, 'case_service');
+  if ($sector && $sub) {
+    wp_safe_redirect(home_url(get_case_term_path(array($sector))), 301);
+    exit;
   }
+
+  global $wp_query;
+  $wp_query->set_404();
+  status_header(404);
+  nocache_headers();
 });
 
 
