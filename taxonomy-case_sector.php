@@ -74,35 +74,26 @@ $terms = get_case_terms('case_sector');
           </div>
         <?php endif; ?>
 
-        <!-- カテゴリー名表示 -->
-        <h2 class="mt-60"><?php echo esc_html($current_sector->name); ?></h2>
+        <!-- カテゴリー名 + 絞り込みボタン -->
+        <!-- .case_section__cat-title・.filter_btn は common.scss の既存スタイル（旧試作で用意されていたもの）を使用 -->
+        <div class="case_section__cat-title mt-60">
+          <h2><?php echo esc_html($current_sector->name); ?></h2>
+          <!-- 絞り込みモーダルを開くボタン（モーダルは今後追加） -->
+          <button class="filter_btn" type="button">
+            <img src="<?php echo get_template_directory_uri(); ?>/assets/images/case/filter_alt.svg" alt="">
+            <p class="medium">絞り込み</p>
+          </button>
+        </div>
 
         <!-- 記事リスト -->
         <?php if (have_posts()) : ?>
           <ul class="archive__list mt-24 pb-4">
             <?php while (have_posts()) : the_post(); ?>
-              <li class="archive__item">
-                <a href="<?php the_permalink(); ?>">
-                  <div class="archive__item__wrapper">
-                    <!-- サムネイル -->
-                    <div class="thumbnail">
-                      <?php if (has_post_thumbnail()) : ?>
-                        <?php the_post_thumbnail(''); ?>
-                      <?php else : ?>
-                        <img src="<?php echo get_template_directory_uri(); ?>/assets/images/common/no-image.png" alt="">
-                      <?php endif; ?>
-                    </div>
-
-                    <!-- タイトル -->
-                    <p class="title bold mt-12 line-height-15"><?php the_title(); ?></p>
-                  </div>
-                </a>
-              </li>
+              <?php get_template_part('template-parts/case/card'); ?>
             <?php endwhile; ?>
           </ul>
-        <?php else : ?>
-          <p class="center no-post mt-24">準備中</p>
         <?php endif; ?>
+        <?php // 記事が0件のときにテキスト（「準備中」など）を表示する場合は、すぐ上の endif の直前に「else :」を追加し、その中に入れる ?>
       </div>
 
       <!-- ページネーション -->

@@ -3578,3 +3578,15 @@ body:has(> .rd-children) {
   color: #787878;
   line-height: 1.6;
 }
+
+.case-insights .filter_btn {
+  height: 40px;
+  padding: 0 12px;
+  border-color: #CCCCCC;
+  border-radius: 8px;
+  color: var(--main-color);
+}
+.case-insights .filter_btn p {
+  font-size: 1.4rem;
+  line-height: 1;
+}

@@ -4079,3 +4079,21 @@ body:has(> .rd-children) {
         line-height: 1.6;
     }
 }
+
+// Case（事例）1次一覧の絞り込みボタン（taxonomy-case_sector.php）
+// common.scss の .filter_btn を、デザインに合わせて枠線を薄いグレー・角丸8px・高さ固定に変更
+// .case-insights は Case の一覧ページの main にだけ付けているので、他のページには影響しない
+.case-insights {
+    .filter_btn {
+        height: 40px;
+        padding: 0 12px;
+        border-color: #CCCCCC;
+        border-radius: 8px;
+        color: var(--main-color);
+
+        p {
+            font-size: 1.4rem;
+            line-height: 1;
+        }
+    }
+}
