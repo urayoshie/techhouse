@@ -4294,3 +4294,44 @@ body:has(> .rd-children) {
         }
     }
 }
+
+// 絞り込みの適用・解除の後、URLの #case-list で1次の見出しの位置から表示するときに、固定ヘッダーに隠れないよう上に余白を取る
+.case-insights {
+    #case-list {
+        scroll-margin-top: 200px;
+
+        @media screen and (max-width: 1000px) {
+            scroll-margin-top: 130px;
+        }
+    }
+}
+
+// 1次一覧の見出しと絞り込みボタン（画面幅540px以下）
+// ・見出しの横にボタンを置く幅がなく見出しが何度も改行されるため、ボタンを見出しの下に右寄せで表示する
+// ・絞り込みボタンは左右の余白・アイコンを小さくして幅を詰め、「絞り込み」が改行されないようにする
+.case-insights {
+    @media screen and (max-width: 540px) {
+        .case_section__cat-title {
+            flex-direction: column;
+            align-items: flex-start;
+            gap: 16px;
+        }
+
+        .filter_btn {
+            align-self: flex-end;
+            flex-shrink: 0;
+            gap: 4px;
+            padding: 0 8px;
+            white-space: nowrap;
+
+            img {
+                width: 20px;
+                height: 20px;
+            }
+
+            p {
+                font-size: 1.4rem;
+            }
+        }
+    }
+}

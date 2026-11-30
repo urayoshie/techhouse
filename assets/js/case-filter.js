@@ -103,6 +103,7 @@
         query.push(type + '=' + selected[type].map(encodeURIComponent).join(','));
       }
     });
-    window.location.href = modal.dataset.baseUrl + (query.length > 0 ? '?' + query.join('&') : '');
+    // #case-list：移動後も1次の見出しの位置から表示する（ページの一番上に戻ってから下がる動きをなくす）
+    window.location.href = modal.dataset.baseUrl + (query.length > 0 ? '?' + query.join('&') : '') + '#case-list';
   });
 })();

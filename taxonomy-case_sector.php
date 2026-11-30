@@ -81,7 +81,8 @@ $terms = get_case_terms('case_sector');
 
         <!-- カテゴリー名 + 絞り込みボタン -->
         <!-- .case_section__cat-title・.filter_btn は common.scss の既存スタイル（旧試作で用意されていたもの）を使用 -->
-        <div class="case_section__cat-title mt-60">
+        <!-- id="case-list"：絞り込みの適用・解除でページが切り替わった後、この見出しの位置から表示するための目印 -->
+        <div class="case_section__cat-title mt-60" id="case-list">
           <h2><?php echo esc_html($current_sector->name); ?></h2>
           <!-- 絞り込みモーダルを開くボタン -->
           <?php
@@ -90,12 +91,13 @@ $terms = get_case_terms('case_sector');
           // ※ 非活性ではなく非表示にする可能性あり。その場合は $has_case_posts が false のときにボタンを出力しないようにする
           $has_case_posts = ($current_sector->count > 0);
           ?>
-          <!-- 絞り込み中は is-filtered（黒いボタン）にして、選択中の条件の数を表示する -->
+          <!-- 絞り込み中は is-filtered（黒いボタン）にして、絞り込んだ結果の記事数を表示する（モーダルの「適用」の数字と同じ） -->
+          <!-- チップの × で条件を外すとページが移動するので、移動先で記事数が数え直される -->
           <button class="filter_btn<?php echo $selected_count > 0 ? ' is-filtered' : ''; ?>" type="button" <?php disabled(!$has_case_posts); ?>>
             <img src="<?php echo get_template_directory_uri(); ?>/assets/images/case/filter_alt.svg" alt="">
             <p class="medium">絞り込み</p>
             <?php if ($selected_count > 0) : ?>
-              <span class="filter_btn__count"><?php echo esc_html($selected_count); ?></span>
+              <span class="filter_btn__count"><?php echo esc_html($wp_query->found_posts); ?></span>
             <?php endif; ?>
           </button>
         </div>
@@ -113,7 +115,7 @@ $terms = get_case_terms('case_sector');
                 }
                 ?>
                 <li>
-                  <a class="case-filter-chips__item" href="<?php echo esc_url(get_case_filter_url($current_sector, $remaining)); ?>" aria-label="<?php echo esc_attr($term->name); ?>の絞り込みを解除">
+                  <a class="case-filter-chips__item" href="<?php echo esc_url(get_case_filter_url($current_sector, $remaining) . '#case-list'); ?>" aria-label="<?php echo esc_attr($term->name); ?>の絞り込みを解除">
                     <?php echo esc_html($term->name); ?>
                   </a>
                 </li>

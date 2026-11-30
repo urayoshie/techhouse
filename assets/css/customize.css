@@ -3742,3 +3742,34 @@ body:has(> .rd-children) {
 .case-insights .case-post-info__row dd a:hover {
   opacity: 0.7;
 }
+
+.case-insights #case-list {
+  scroll-margin-top: 200px;
+}
+@media screen and (max-width: 1000px) {
+  .case-insights #case-list {
+    scroll-margin-top: 130px;
+  }
+}
+
+@media screen and (max-width: 540px) {
+  .case-insights .case_section__cat-title {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 16px;
+  }
+  .case-insights .filter_btn {
+    align-self: flex-end;
+    flex-shrink: 0;
+    gap: 4px;
+    padding: 0 8px;
+    white-space: nowrap;
+  }
+  .case-insights .filter_btn img {
+    width: 20px;
+    height: 20px;
+  }
+  .case-insights .filter_btn p {
+    font-size: 1.4rem;
+  }
+}

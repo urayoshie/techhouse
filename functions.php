@@ -723,6 +723,15 @@ function get_case_filter_url($sector, $slugs_by_param)
   return empty($query) ? $url : $url . '?' . implode('&', $query);
 }
 
+// 1次一覧（/case/{1次}/）だけ、ページの切り替えをアニメーションでつなぐ（View Transitions）
+// 絞り込みの適用・解除のたびにページを読み込み直すため、画面が白くなったり上下に動いたりするのを目立たなくする
+// ・切り替え前後のページの両方にこの指定が必要なので、1次一覧から1次一覧へ移動したときだけ効く（他のページには影響しない）
+// ・対応していないブラウザ（Firefox など）では、通常のページ移動になる
+add_action('wp_head', function () {
+  if (!is_tax('case_sector')) return;
+  echo '<style>@view-transition { navigation: auto; }</style>' . "\n";
+});
+
 // 1次一覧の記事を、URLパラメータの条件で絞り込む
 // ・同じグループの中（例：BootUp! と BootUp!×ListingOn!）は「または」（OR：どちらかが付いている記事）
 // ・グループ同士（サービス と 機能・領域）は「かつ」（AND：両方の条件に当てはまる記事）
@@ -810,6 +819,32 @@ add_action('template_redirect', function () {
   $wp_query->set_404();
   status_header(404);
   nocache_headers();
+});
+
+// 記事のURLの1次・3次の部分が正しくないときは、正しい記事URLへリダイレクトする
+// 例：/case/corporate/bootup/test2/、/case/aaa/bbb/test2/ → /case/startup/pennyshot-club/test2/
+// 記事のURLは /case/{1次}/{3次}/{投稿名}/ で、リライトルール（custom_case_rewrite()）は投稿名だけで記事を探すため、
+// 1次・3次の部分が違っていても記事が表示されてしまう（同じ記事が複数のURLで開けてしまう）。
+// 投稿後に1次・3次を変えた場合も、古いURLから新しいURLへ移動できるようにする
+// ※ プレビュー・非公開の記事は対象外（管理画面からの確認を妨げないため）
+// ※ URLのパラメータ（?utm_source=… など）はリダイレクト先にも引き継ぐ
+add_action('template_redirect', function () {
+  if (!is_singular('case_post') || is_preview()) return;
+
+  $post = get_queried_object();
+  if (!$post instanceof WP_Post || $post->post_status !== 'publish') return;
+
+  $permalink = get_permalink($post);
+  $expected  = rawurldecode((string) wp_parse_url($permalink, PHP_URL_PATH));
+  $requested = rawurldecode((string) wp_parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH));
+  if (untrailingslashit($expected) === untrailingslashit($requested)) return;
+
+  $query = wp_parse_url($_SERVER['REQUEST_URI'], PHP_URL_QUERY);
+  if ($query) {
+    $permalink .= (strpos($permalink, '?') === false ? '?' : '&') . $query;
+  }
+  wp_safe_redirect($permalink, 301);
+  exit;
 });
 
 
