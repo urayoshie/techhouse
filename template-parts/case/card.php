@@ -33,12 +33,12 @@ if (!empty($function_terms) && !is_wp_error($function_terms)) {
 
       <!-- カテゴリー（横線の下に 3次 → 2次 の順で表示） -->
       <?php if ($service_name !== '' || !empty($function_names)) : ?>
-        <div class="case-card__terms mt-8 font-size-xsmall">
+        <div class="case-card__terms mt-8">
           <?php if ($service_name !== '') : ?>
-            <p class="case-card__service"><?php echo esc_html($service_name); ?></p>
+            <p class="case-card__service medium"><?php echo esc_html($service_name); ?></p>
           <?php endif; ?>
           <?php if (!empty($function_names)) : ?>
-            <p class="case-card__function"><?php echo esc_html(implode(', ', $function_names)); ?></p>
+            <p class="case-card__function medium"><?php echo esc_html(implode(', ', $function_names)); ?></p>
           <?php endif; ?>
         </div>
       <?php endif; ?>

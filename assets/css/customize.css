@@ -875,49 +875,6 @@
 }
 
 /*----------------------------------------------------------*/
-/* メディア一覧ページ固有 */
-/*----------------------------------------------------------*/
-#case .archive__item .title {
-  border-bottom: solid 1px #CCCCCC;
-}
-#case .case_section__cat-title {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  gap: 16px;
-}
-#case .filter_btn {
-  display: flex;
-  gap: 8px;
-  padding: 12px;
-  border: solid 1px #CCCCCC;
-}
-#case .filter_btn img {
-  width: 24px;
-  aspect-ratio: 1/1;
-}
-
-/*----------------------------------------------------------*/
-/* 活動実績詳細ページ固有 */
-/*----------------------------------------------------------*/
-#case_post .section-post .info-box {
-  display: grid;
-  gap: 12px;
-  border-left: solid 4px #CCCCCC;
-  padding-left: 20px;
-}
-#case_post .section-post .info-box p {
-  margin-bottom: 0;
-}
-#case_post .section-post .info-box__item {
-  display: flex;
-}
-#case_post .section-post .info-box__item .title {
-  color: #787878;
-  min-width: 72px;
-}
-
-/*----------------------------------------------------------*/
 /* COMPANYページ */
 /*----------------------------------------------------------*/
 #company .p_header .sec_title {
@@ -3577,6 +3534,10 @@ body:has(> .rd-children) {
   border-top: solid 1px #CCCCCC;
   color: #787878;
   line-height: 1.6;
+}
+.case-card .case-card__service,
+.case-card .case-card__function {
+  font-size: 1.2rem;
 }
 
 .case-insights .filter_btn {

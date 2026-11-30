@@ -185,20 +185,8 @@
           <div class="sec_contents">
             <ul class="archive__list">
               <?php while ($case_query->have_posts()) : $case_query->the_post(); ?>
-                <li class="archive__item">
-                  <a href="<?php the_permalink(); ?>">
-                    <div class="archive__item__wrapper">
-                      <div class="thumbnail">
-                        <?php if (has_post_thumbnail()) : ?>
-                          <?php the_post_thumbnail(''); ?>
-                        <?php else : ?>
-                          <img src="<?php echo get_template_directory_uri(); ?>/assets/images/common/no-image.png" alt="">
-                        <?php endif; ?>
-                      </div>
-                      <p class="title bold mt-12 line-height-15"><?php the_title(); ?></p>
-                    </div>
-                  </a>
-                </li>
+                <!-- カードは Case の一覧ページと同じ（template-parts/case/card.php：アイキャッチ・タイトル・横線・3次・2次） -->
+                <?php get_template_part('template-parts/case/card'); ?>
               <?php endwhile; ?>
               <?php wp_reset_postdata(); ?>
             </ul>

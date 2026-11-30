@@ -29,6 +29,9 @@
             <li><a href="<?php echo home_url('/style'); ?>">
                 <p class="bold">STYLE</p>
               </a></li>
+            <li><a href="<?php echo home_url('/case/'); ?>">
+                <p class="bold">CASE</p>
+              </a></li>
             <li><a href="<?php echo home_url('/insights'); ?>">
                 <p class="bold">MEDIA</p>
               </a></li>

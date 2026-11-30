@@ -70,6 +70,9 @@
             <li><a class="drawer-menu-item" href="<?php echo home_url('/style'); ?>">
                 <p>STYLE</p>
               </a></li>
+            <li><a class="drawer-menu-item" href="<?php echo home_url('/case/'); ?>">
+                <p>CASE</p>
+              </a></li>
             <li><a class="drawer-menu-item" href="<?php echo home_url('/insights'); ?>">
                 <p>MEDIA</p>
               </a></li>
