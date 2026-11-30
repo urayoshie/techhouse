@@ -518,6 +518,119 @@ function get_case_terms($taxonomy, $filters = array())
   return array_values($unique_terms);
 }
 
+// 1次一覧（/case/{1次}/）の絞り込みに使うURLパラメータ名と、対応するタクソノミー
+// 例：/case/startup/?service=bootup,bootup-listingon&function=growth-capital
+function get_case_filter_param_taxonomies()
+{
+  return array(
+    'service'  => 'case_service',  // 3次（サービス）
+    'function' => 'case_function', // 2次（機能・領域）
+  );
+}
+
+// URLパラメータから、選択中の絞り込み条件を取得する
+// 戻り値：array('service' => array(WP_Term, ...), 'function' => array(WP_Term, ...))
+// ・カンマ区切りの値を分けて、その1次で選べるカテゴリー（get_case_filter_terms()）だけを残す（存在しないスラッグは無視）
+// ・並び順はモーダルと同じ作成順にする（URLに書かれた順ではない）
+function get_case_selected_filters($sector_slug)
+{
+  $selected = array();
+  foreach (get_case_filter_param_taxonomies() as $param => $taxonomy) {
+    $selected[$param] = array();
+    if (!isset($_GET[$param]) || !is_string($_GET[$param])) continue;
+
+    $slugs = array_map('sanitize_title', explode(',', wp_unslash($_GET[$param])));
+    foreach (get_case_filter_terms($taxonomy, $sector_slug) as $term) {
+      if (in_array($term->slug, $slugs, true)) {
+        $selected[$param][] = $term;
+      }
+    }
+  }
+  return $selected;
+}
+
+// 絞り込み条件から、1次一覧のURLを作る
+// 例：get_case_filter_url($sector, array('service' => array('bootup'), 'function' => array())) → /case/startup/?service=bootup
+// 条件がすべて空なら /case/{1次}/ を返す
+function get_case_filter_url($sector, $slugs_by_param)
+{
+  $url = home_url(get_case_term_path(array($sector)));
+  $query = array();
+  foreach ($slugs_by_param as $param => $slugs) {
+    if (!empty($slugs)) {
+      $query[] = $param . '=' . implode(',', array_map('rawurlencode', $slugs)); // カンマは %2C にせずそのまま区切りに使う
+    }
+  }
+  return empty($query) ? $url : $url . '?' . implode('&', $query);
+}
+
+// 1次一覧の記事を、URLパラメータの条件で絞り込む
+// ・同じグループの中（例：BootUp! と BootUp!×ListingOn!）は「または」（OR：どちらかが付いている記事）
+// ・グループ同士（サービス と 機能・領域）は「かつ」（AND：両方の条件に当てはまる記事）
+add_action('pre_get_posts', function ($query) {
+  if (is_admin() || !$query->is_main_query() || !$query->is_tax('case_sector')) return;
+
+  $sector_slug = $query->get('case_sector');
+  $selected    = get_case_selected_filters($sector_slug);
+  $taxonomies  = get_case_filter_param_taxonomies();
+
+  // 1次の条件を先頭に入れておく
+  // （先頭にしないと、表示中のカテゴリー（get_queried_object()）が3次・2次の方になり、1次一覧のテンプレートで表示されなくなるため）
+  $tax_query = array(
+    'relation' => 'AND',
+    array(
+      'taxonomy' => 'case_sector',
+      'field'    => 'slug',
+      'terms'    => $sector_slug,
+    ),
+  );
+  foreach ($selected as $param => $terms) {
+    if (empty($terms)) continue;
+    $tax_query[] = array(
+      'taxonomy' => $taxonomies[$param],
+      'field'    => 'slug',
+      'terms'    => wp_list_pluck($terms, 'slug'),
+      'operator' => 'IN',
+    );
+  }
+  if (count($tax_query) > 2) {
+    $query->set('tax_query', $tax_query);
+  }
+});
+
+// 絞り込みモーダルで「適用」の数字（絞り込んだときの記事数）をブラウザ側で数えるためのデータ
+// その1次の公開記事ごとに、付いている3次・2次のスラッグを返す
+// 例：array(array('service' => array('bootup'), 'function' => array('growth-capital', 'experience-design')), ...)
+function get_case_filter_count_data($sector_slug)
+{
+  $post_ids = get_posts(array(
+    'post_type'      => 'case_post',
+    'posts_per_page' => -1,
+    'fields'         => 'ids',
+    'no_found_rows'  => true,
+    'tax_query'      => array(
+      array(
+        'taxonomy' => 'case_sector',
+        'field'    => 'slug',
+        'terms'    => $sector_slug,
+      ),
+    ),
+  ));
+  if (empty($post_ids)) return array();
+  update_object_term_cache($post_ids, 'case_post'); // カテゴリーをまとめて読み込んでおく
+
+  $data = array();
+  foreach ($post_ids as $post_id) {
+    $item = array();
+    foreach (get_case_filter_param_taxonomies() as $param => $taxonomy) {
+      $terms = get_the_terms($post_id, $taxonomy);
+      $item[$param] = (!empty($terms) && !is_wp_error($terms)) ? wp_list_pluck($terms, 'slug') : array();
+    }
+    $data[] = $item;
+  }
+  return $data;
+}
+
 // /case/{1次}/{2次}/、/case/{1次}/{3次}/ を 1次の一覧 /case/{1次}/ へリダイレクトする
 // 例：/case/startup/experience-design/ → /case/startup/、/case/startup/bootup/ → /case/startup/
 // 1次が存在しない、または2階層目が2次・3次のどちらでもないURL（例：/case/startup/xxx/）は 404 にする

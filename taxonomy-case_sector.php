@@ -2,8 +2,13 @@
 
 <?php
 // /case/{1次}/ の一覧（2次・3次の一覧ページは持たず、functions.php の template_redirect で /case/{1次}/ へリダイレクトしている）
-// 2次・3次での絞り込みは、絞り込みモーダル（今後追加）で行う
+// 2次・3次での絞り込みは、絞り込みモーダルで行い、URLパラメータで表す（例：/case/startup/?service=bootup&function=growth-capital）
+// 記事の絞り込み自体は functions.php の pre_get_posts で行っている
 $current_sector = get_queried_object();
+
+// 選択中の絞り込み条件（functions.php の get_case_selected_filters()）
+$selected_filters = get_case_selected_filters($current_sector->slug);
+$selected_count   = count($selected_filters['service']) + count($selected_filters['function']);
 
 // 公開記事のある1次カテゴリー（functions.php の get_case_terms()）
 $terms = get_case_terms('case_sector');
@@ -85,14 +90,40 @@ $terms = get_case_terms('case_sector');
           // ※ 非活性ではなく非表示にする可能性あり。その場合は $has_case_posts が false のときにボタンを出力しないようにする
           $has_case_posts = ($current_sector->count > 0);
           ?>
-          <button class="filter_btn" type="button" <?php disabled(!$has_case_posts); ?>>
+          <!-- 絞り込み中は is-filtered（黒いボタン）にして、選択中の条件の数を表示する -->
+          <button class="filter_btn<?php echo $selected_count > 0 ? ' is-filtered' : ''; ?>" type="button" <?php disabled(!$has_case_posts); ?>>
             <img src="<?php echo get_template_directory_uri(); ?>/assets/images/case/filter_alt.svg" alt="">
             <p class="medium">絞り込み</p>
+            <?php if ($selected_count > 0) : ?>
+              <span class="filter_btn__count"><?php echo esc_html($selected_count); ?></span>
+            <?php endif; ?>
           </button>
         </div>
 
+        <!-- 選択中の絞り込み条件（× を押すと、その条件だけ外した一覧へ移動） -->
+        <?php if ($selected_count > 0) : ?>
+          <ul class="case-filter-chips mt-24">
+            <?php foreach ($selected_filters as $param => $terms) : ?>
+              <?php foreach ($terms as $term) : ?>
+                <?php
+                // この条件だけ外したURL
+                $remaining = array();
+                foreach ($selected_filters as $p => $ts) {
+                  $remaining[$p] = array_diff(wp_list_pluck($ts, 'slug'), $p === $param ? array($term->slug) : array());
+                }
+                ?>
+                <li>
+                  <a class="case-filter-chips__item" href="<?php echo esc_url(get_case_filter_url($current_sector, $remaining)); ?>" aria-label="<?php echo esc_attr($term->name); ?>の絞り込みを解除">
+                    <?php echo esc_html($term->name); ?>
+                  </a>
+                </li>
+              <?php endforeach; ?>
+            <?php endforeach; ?>
+          </ul>
+        <?php endif; ?>
+
         <!-- 絞り込みモーダル -->
-        <?php get_template_part('template-parts/case/filter-modal', null, array('sector' => $current_sector)); ?>
+        <?php get_template_part('template-parts/case/filter-modal', null, array('sector' => $current_sector, 'selected' => $selected_filters)); ?>
 
         <!-- 記事リスト -->
         <?php if (have_posts()) : ?>
@@ -101,8 +132,12 @@ $terms = get_case_terms('case_sector');
               <?php get_template_part('template-parts/case/card'); ?>
             <?php endwhile; ?>
           </ul>
+        <?php elseif ($selected_count > 0) : ?>
+          <!-- 絞り込んだ結果が0件のとき -->
+          <!-- モーダルでは0件になる条件で適用できないので、URLを直接開いたときや、適用後に記事が非公開になったときだけ表示される -->
+          <p class="center no-post mt-60">まだ投稿がありません</p>
         <?php endif; ?>
-        <?php // 記事が0件のときにテキスト（「準備中」など）を表示する場合は、すぐ上の endif の直前に「else :」を追加し、その中に入れる ?>
+        <?php // 絞り込みなしで記事が0件のときにテキスト（「準備中」など）を表示する場合は、すぐ上の endif の直前に「else :」を追加し、その中に入れる ?>
       </div>
 
       <!-- ページネーション -->

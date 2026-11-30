@@ -4224,3 +4224,87 @@ body:has(> .rd-children) {
         }
     }
 }
+
+// Case 1次一覧の絞り込み中の表示（taxonomy-case_sector.php）
+// ・絞り込みボタン：絞り込み中は黒いボタンにして、選択中の条件の数を白い丸で表示
+// ・選択中の条件のチップ：右寄せで並べ、× を押すとその条件を外す
+.case-insights {
+    .filter_btn.is-filtered {
+        background-color: var(--main-color);
+        border-color: var(--main-color);
+        color: #fff;
+
+        img {
+            filter: brightness(0) invert(1); // アイコンを白にする
+        }
+    }
+
+    .filter_btn__count {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        min-width: 20px;
+        height: 20px;
+        padding: 0 4px;
+        border-radius: 100px;
+        background-color: #fff;
+        color: var(--main-color);
+        font-size: 1.2rem;
+        line-height: 1;
+    }
+
+    .case-filter-chips {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: flex-end;
+        gap: 8px 16px;
+    }
+
+    .case-filter-chips__item {
+        position: relative;
+        display: inline-flex;
+        align-items: center;
+        height: 32px;
+        padding: 0 32px 0 12px;
+        border: solid 1px #CCCCCC;
+        border-radius: 100px;
+        font-size: 1.2rem;
+        line-height: 1;
+
+        // × の線
+        &::before,
+        &::after {
+            content: "";
+            position: absolute;
+            top: 50%;
+            right: 12px;
+            width: 10px;
+            height: 1.5px;
+            background-color: var(--main-color);
+        }
+
+        &::before {
+            transform: translateY(-50%) rotate(45deg);
+        }
+
+        &::after {
+            transform: translateY(-50%) rotate(-45deg);
+        }
+
+        &:hover {
+            opacity: 0.7;
+        }
+    }
+}
+
+// 絞り込みモーダルの適用ボタンの非活性（数字が 0 のとき。assets/js/case-filter.js）
+.case-insights {
+    .filter_apply_btn:disabled {
+        opacity: 0.4;
+        cursor: not-allowed;
+
+        &:hover {
+            opacity: 0.4;
+        }
+    }
+}

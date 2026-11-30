@@ -3685,3 +3685,68 @@ body:has(> .rd-children) {
 .case-insights .filter_btn:disabled:hover {
   opacity: 0.4;
 }
+
+.case-insights .filter_btn.is-filtered {
+  background-color: var(--main-color);
+  border-color: var(--main-color);
+  color: #fff;
+}
+.case-insights .filter_btn.is-filtered img {
+  filter: brightness(0) invert(1);
+}
+.case-insights .filter_btn__count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 4px;
+  border-radius: 100px;
+  background-color: #fff;
+  color: var(--main-color);
+  font-size: 1.2rem;
+  line-height: 1;
+}
+.case-insights .case-filter-chips {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px 16px;
+}
+.case-insights .case-filter-chips__item {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  height: 32px;
+  padding: 0 32px 0 12px;
+  border: solid 1px #CCCCCC;
+  border-radius: 100px;
+  font-size: 1.2rem;
+  line-height: 1;
+}
+.case-insights .case-filter-chips__item::before, .case-insights .case-filter-chips__item::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  right: 12px;
+  width: 10px;
+  height: 1.5px;
+  background-color: var(--main-color);
+}
+.case-insights .case-filter-chips__item::before {
+  transform: translateY(-50%) rotate(45deg);
+}
+.case-insights .case-filter-chips__item::after {
+  transform: translateY(-50%) rotate(-45deg);
+}
+.case-insights .case-filter-chips__item:hover {
+  opacity: 0.7;
+}
+
+.case-insights .filter_apply_btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+.case-insights .filter_apply_btn:disabled:hover {
+  opacity: 0.4;
+}
