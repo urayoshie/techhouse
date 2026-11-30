@@ -51,6 +51,7 @@ add_action('init', function () {
     'label' => 'Case 1次カテゴリー',
     'hierarchical' => true,
     'show_in_rest' => true,
+    'show_in_quick_edit' => false, // 1次・3次の組み合わせを崩さないよう、一覧のクイック編集・一括編集では変更させない（投稿画面で変更する）
     'rewrite' => ['slug' => 'case'],
   ]);
 
@@ -69,6 +70,7 @@ add_action('init', function () {
     'label' => 'Case 3次カテゴリー（サービス）',
     'hierarchical' => true,
     'show_in_rest' => true,
+    'show_in_quick_edit' => false, // 1次・3次の組み合わせを崩さないよう、一覧のクイック編集・一括編集では変更させない（投稿画面で変更する）
     'rewrite' => false,
   ]);
 
@@ -456,20 +458,28 @@ function get_case_term_path($terms)
   return '/case/' . (empty($slugs) ? '' : implode('/', $slugs) . '/');
 }
 
+// 1次ごとに使えない3次（サービス）のスラッグ（パス構成の資料 case-*.png で取り消し線になっているもの）
+// 組み合わせが変わったときは、ここだけを直す。次の3か所で使っている
+// ・絞り込みモーダルのタグ（get_case_filter_terms()）
+// ・投稿画面で1次に合わせて3次の選択肢を絞る（assets/js/admin-case-terms.js）
+// ・保存時のチェック（get_case_term_error()）
+function get_case_excluded_service_slugs()
+{
+  return array(
+    'startup'    => array('beyond-borders'),
+    'corporate'  => array('pennyshot-club'),
+    'individual' => array('pennyshot-club'),
+  );
+}
+
 // 絞り込みモーダルに表示する2次・3次カテゴリーを、作成順で取得
 // 1次ごとに選べないカテゴリー（パス構成の資料で取り消し線になっているもの）は除く
 // 例：get_case_filter_terms('case_service', 'startup') → BootUp! / BootUp!×ListingOn! / PennyShot Club（Beyond Borders を除く）
 function get_case_filter_terms($taxonomy, $sector_slug)
 {
   // 1次ごとに選べないカテゴリーのスラッグ（2次はすべての1次で選べるので指定なし）
-  $excluded = array(
-    'case_service' => array(
-      'startup'    => array('beyond-borders'),
-      'corporate'  => array('pennyshot-club'),
-      'individual' => array('pennyshot-club'),
-    ),
-  );
-  $excluded_slugs = isset($excluded[$taxonomy][$sector_slug]) ? $excluded[$taxonomy][$sector_slug] : array();
+  $excluded_services = get_case_excluded_service_slugs();
+  $excluded_slugs = ($taxonomy === 'case_service' && isset($excluded_services[$sector_slug])) ? $excluded_services[$sector_slug] : array();
 
   $terms = get_terms(array(
     'taxonomy'   => $taxonomy,
@@ -517,6 +527,129 @@ function get_case_terms($taxonomy, $filters = array())
   ksort($unique_terms);
   return array_values($unique_terms);
 }
+
+// Case投稿のカテゴリーの選択をチェックし、問題があればエラーメッセージを返す（問題なければ空文字）
+// ・1次・3次はそれぞれ1つだけ選ぶ
+// ・2次（機能・領域）は1つ以上選ぶ（複数可）
+// ・3次は、その1次で使えるもの（get_case_excluded_service_slugs() に入っていないもの）だけ
+// 引数はタームIDの配列
+function get_case_term_error($sector_ids, $service_ids, $function_ids)
+{
+  $sector_ids   = array_values(array_filter(array_map('intval', (array) $sector_ids)));
+  $service_ids  = array_values(array_filter(array_map('intval', (array) $service_ids)));
+  $function_ids = array_values(array_filter(array_map('intval', (array) $function_ids)));
+
+  if (count($sector_ids) !== 1) {
+    return '1次カテゴリーを1つ選択してください。';
+  }
+  if (count($function_ids) === 0) {
+    return '2次カテゴリー（機能・領域）を1つ以上選択してください。';
+  }
+  if (count($service_ids) !== 1) {
+    return '3次カテゴリー（サービス）を1つ選択してください。';
+  }
+
+  $sector  = get_term($sector_ids[0], 'case_sector');
+  $service = get_term($service_ids[0], 'case_service');
+  if (!$sector instanceof WP_Term || !$service instanceof WP_Term) {
+    return '1次・3次カテゴリーを選択し直してください。';
+  }
+
+  $excluded = get_case_excluded_service_slugs();
+  if (isset($excluded[$sector->slug]) && in_array($service->slug, $excluded[$sector->slug], true)) {
+    return '「' . $sector->name . '」では、3次カテゴリー「' . $service->name . '」は選択できません。';
+  }
+  return '';
+}
+
+// 公開（予約投稿を含む）するときだけチェックする（下書きは1次・3次が未選択でも保存できる）
+function is_case_publish_status($status)
+{
+  return in_array($status, array('publish', 'future'), true);
+}
+
+// 投稿画面（ブロックエディター）からの保存時のチェック
+// 問題があれば保存を止め、投稿画面に「公開に失敗しました」とエラーメッセージを表示する
+// ※ ブロックエディターはカテゴリーを記事の保存後に設定するため、save_post では送信された値を確認できない。保存前のこのフィルターで確認する
+add_filter('rest_pre_insert_case_post', function ($prepared_post, $request) {
+  $post_id = isset($prepared_post->ID) ? (int) $prepared_post->ID : 0;
+
+  // 保存後の公開状態（送信されていなければ今の状態）
+  $status = isset($prepared_post->post_status) ? $prepared_post->post_status : ($post_id ? get_post_status($post_id) : 'draft');
+  if (!is_case_publish_status($status)) return $prepared_post;
+
+  // 送信されたカテゴリー（変更していなければ送信されないので、今保存されているもの）
+  $term_ids = array();
+  foreach (array('case_sector', 'case_service', 'case_function') as $taxonomy) {
+    if (isset($request[$taxonomy])) {
+      $term_ids[$taxonomy] = $request[$taxonomy];
+    } else {
+      $term_ids[$taxonomy] = $post_id ? wp_get_object_terms($post_id, $taxonomy, array('fields' => 'ids')) : array();
+    }
+  }
+
+  $error = get_case_term_error($term_ids['case_sector'], $term_ids['case_service'], $term_ids['case_function']);
+  if ($error !== '') {
+    return new WP_Error('case_invalid_terms', $error, array('status' => 400));
+  }
+  return $prepared_post;
+}, 10, 2);
+
+// 投稿画面以外（一覧のクイック編集で公開状態を変えた場合など）の保存時のチェック
+// 問題があれば下書きに戻し、一覧画面にエラーメッセージを表示する
+add_action('save_post_case_post', 'check_case_post_terms_on_save', 10, 2);
+function check_case_post_terms_on_save($post_id, $post)
+{
+  if (defined('REST_REQUEST') && REST_REQUEST) return; // 投稿画面からの保存は rest_pre_insert_case_post で確認済み
+  if (wp_is_post_autosave($post_id) || wp_is_post_revision($post_id)) return;
+  if (!is_case_publish_status($post->post_status)) return;
+
+  $error = get_case_term_error(
+    wp_get_object_terms($post_id, 'case_sector', array('fields' => 'ids')),
+    wp_get_object_terms($post_id, 'case_service', array('fields' => 'ids')),
+    wp_get_object_terms($post_id, 'case_function', array('fields' => 'ids'))
+  );
+  if ($error === '') return;
+
+  // 下書きに戻す（この中で save_post が再度呼ばれるので、一時的に外す）
+  remove_action('save_post_case_post', 'check_case_post_terms_on_save', 10);
+  wp_update_post(array('ID' => $post_id, 'post_status' => 'draft'));
+  add_action('save_post_case_post', 'check_case_post_terms_on_save', 10, 2);
+
+  set_transient('case_term_error_' . get_current_user_id(), '「' . $post->post_title . '」を下書きに戻しました。' . $error, 60);
+}
+
+// 上のチェックで下書きに戻したときのメッセージを、管理画面に表示する
+add_action('admin_notices', function () {
+  $key   = 'case_term_error_' . get_current_user_id();
+  $error = get_transient($key);
+  if ($error === false) return;
+  delete_transient($key);
+  echo '<div class="notice notice-error is-dismissible"><p>' . esc_html($error) . '</p></div>';
+});
+
+// Case投稿の投稿画面（ブロックエディター）で、1次・3次カテゴリーの選択欄を差し替えるJS
+// ・1次・3次は1つだけ選べる（ラジオボタン）
+// ・1次を選ぶまで3次は選べない。1次を選ぶと、その1次で使える3次だけを表示する
+add_action('enqueue_block_editor_assets', function () {
+  $screen = get_current_screen();
+  if (!$screen || $screen->post_type !== 'case_post') return;
+
+  $path = '/assets/js/admin-case-terms.js';
+  wp_enqueue_script(
+    'admin-case-terms',
+    get_template_directory_uri() . $path,
+    array('wp-hooks', 'wp-element', 'wp-data', 'wp-components', 'wp-core-data', 'wp-editor'),
+    filemtime(get_template_directory() . $path),
+    true
+  );
+  // 1次ごとに使えない3次のスラッグ（get_case_excluded_service_slugs()）をJSに渡す
+  wp_add_inline_script(
+    'admin-case-terms',
+    'window.caseTermsConfig = ' . wp_json_encode(array('excludedServices' => get_case_excluded_service_slugs())) . ';',
+    'before'
+  );
+});
 
 // 1次一覧（/case/{1次}/）の絞り込みに使うURLパラメータ名と、対応するタクソノミー
 // 例：/case/startup/?service=bootup,bootup-listingon&function=growth-capital
