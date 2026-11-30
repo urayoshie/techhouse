@@ -58,6 +58,53 @@ $sector_url = $current_sector ? home_url(get_case_term_path(array($current_secto
           </div>
         <?php endif; ?>
 
+        <!-- 情報欄（パートナー・サービス・機能・領域）。内容が空の項目は行ごと表示しない -->
+        <?php
+        // パートナー（Case パートナー）：複数ある場合はカンマ区切り
+        $partner_terms = get_the_terms(get_the_ID(), 'case_partner');
+        $partner_names = (!empty($partner_terms) && !is_wp_error($partner_terms)) ? wp_list_pluck($partner_terms, 'name') : array();
+
+        // 機能・領域（2次）：作成順（一覧のカード・絞り込みモーダルと同じ並び）
+        $function_terms = get_the_terms(get_the_ID(), 'case_function');
+        $function_names = array();
+        if (!empty($function_terms) && !is_wp_error($function_terms)) {
+          usort($function_terms, function ($a, $b) {
+            return $a->term_id - $b->term_id;
+          });
+          $function_names = wp_list_pluck($function_terms, 'name');
+        }
+
+        // 各行の内容（url があればリンクにする）
+        $info_rows = array(
+          'パートナー' => array('value' => implode(', ', $partner_names), 'url' => ''),
+          // 3次：サービス紹介ページへのリンク（functions.php の get_case_service_page_url()）
+          'サービス'   => array(
+            'value' => $current_service ? $current_service->name : '',
+            'url'   => $current_service ? get_case_service_page_url($current_service) : '',
+          ),
+          '機能・領域' => array('value' => implode(', ', $function_names), 'url' => ''),
+        );
+        $info_rows = array_filter($info_rows, function ($row) {
+          return $row['value'] !== '';
+        });
+        ?>
+        <?php if (!empty($info_rows)) : ?>
+          <dl class="case-post-info">
+            <?php foreach ($info_rows as $label => $row) : ?>
+              <div class="case-post-info__row">
+                <dt><?php echo esc_html($label); ?></dt>
+                <dd class="medium">
+                  <?php if ($row['url'] !== '') : ?>
+                    <a href="<?php echo esc_url($row['url']); ?>"><?php echo esc_html($row['value']); ?></a>
+                  <?php else : ?>
+                    <?php echo esc_html($row['value']); ?>
+                  <?php endif; ?>
+                </dd>
+              </div>
+            <?php endforeach; ?>
+          </dl>
+        <?php endif; ?>
+
         <!-- 内容 -->
         <div class="post_content"><?php the_content() ?></div>
 

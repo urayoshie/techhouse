@@ -74,6 +74,19 @@ add_action('init', function () {
     'rewrite' => false,
   ]);
 
+  // パートナー：記事ページの情報欄（アイキャッチの下）に表示する。1つの記事に複数入力できる（タグと同じ入力欄）
+  // パートナーごとの一覧ページ・URLは持たない（管理画面での入力・管理のみ）
+  register_taxonomy('case_partner', 'case_post', [
+    'label' => 'Case パートナー',
+    'hierarchical' => false,
+    'public' => false,             // サイト側にページを作らない（サイトマップにも出さない）
+    'show_ui' => true,             // 管理画面の「Case投稿 → Case パートナー」で一覧・修正できるようにする
+    'show_in_rest' => true,        // 投稿画面（ブロックエディター）に入力欄を出す
+    'show_in_quick_edit' => true,
+    'query_var' => false,
+    'rewrite' => false,
+  ]);
+
   // メディア投稿専用カテゴリ
   register_taxonomy('media_category', 'media_post', [
     'label' => 'メディアカテゴリー',
@@ -456,6 +469,19 @@ function get_case_term_path($terms)
     return $term->slug;
   }, array_values($terms));
   return '/case/' . (empty($slugs) ? '' : implode('/', $slugs) . '/');
+}
+
+// 3次（サービス）のサービス紹介ページのURL（記事ページの情報欄「サービス」のリンク先）
+// 対応表にない3次は空文字を返す（リンクにせず文字だけ表示する）
+function get_case_service_page_url($service_term)
+{
+  $paths = array(
+    'bootup'           => '/service/bootup/',
+    'bootup-listingon' => '/service/bootup-listingon/',
+    'beyond-borders'   => '/service/beyond-borders/',
+    'pennyshot-club'   => '/service/pennyshot-club/',
+  );
+  return isset($paths[$service_term->slug]) ? home_url($paths[$service_term->slug]) : '';
 }
 
 // 1次ごとに使えない3次（サービス）のスラッグ（パス構成の資料 case-*.png で取り消し線になっているもの）

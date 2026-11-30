@@ -4308,3 +4308,45 @@ body:has(> .rd-children) {
         }
     }
 }
+
+// Case 記事ページの情報欄（パートナー・サービス・機能・領域。single-case_post.php）
+// 左に縦線、左側に項目名（グレー）、右側に内容
+.case-insights {
+    .case-post-info {
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+        margin: 32px 0 48px;
+        padding: 4px 0 4px 16px;
+        border-left: solid 3px #CCCCCC;
+    }
+
+    .case-post-info__row {
+        display: flex;
+        gap: 24px;
+        font-size: 1.4rem;
+        line-height: 1.6;
+
+        dt {
+            flex-shrink: 0;
+            width: 80px; // 項目名（最長5文字：パートナー・機能・領域）が改行されない幅（5文字分 約63px ＋ 余裕）
+            color: #787878;
+            font-weight: 400; // reset.css で dt が bold になっているので戻す
+        }
+
+        dd {
+            margin: 0;
+        }
+    }
+}
+
+// 情報欄のリンク（サービス → サービス紹介ページ）。デザインに合わせて下線を付ける
+.case-insights {
+    .case-post-info__row dd a {
+        text-decoration: underline;
+
+        &:hover {
+            opacity: 0.7;
+        }
+    }
+}

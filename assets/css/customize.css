@@ -3750,3 +3750,34 @@ body:has(> .rd-children) {
 .case-insights .filter_apply_btn:disabled:hover {
   opacity: 0.4;
 }
+
+.case-insights .case-post-info {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 32px 0 48px;
+  padding: 4px 0 4px 16px;
+  border-left: solid 3px #CCCCCC;
+}
+.case-insights .case-post-info__row {
+  display: flex;
+  gap: 24px;
+  font-size: 1.4rem;
+  line-height: 1.6;
+}
+.case-insights .case-post-info__row dt {
+  flex-shrink: 0;
+  width: 80px;
+  color: #787878;
+  font-weight: 400;
+}
+.case-insights .case-post-info__row dd {
+  margin: 0;
+}
+
+.case-insights .case-post-info__row dd a {
+  text-decoration: underline;
+}
+.case-insights .case-post-info__row dd a:hover {
+  opacity: 0.7;
+}
