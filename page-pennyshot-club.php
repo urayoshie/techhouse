@@ -8,11 +8,11 @@
     <!-- 3つのフェーズで、事業が生まれる・修了証について・プログラムの運営・伴走_テンプレートパーツ呼び出し -->
     <?php get_template_part('template-parts/pennyshot/program'); ?>
 
+    <!-- 事例_テンプレートパーツ呼び出し（PennyShot Club の Case 記事。記事がないときは非表示） -->
+    <?php get_template_part('template-parts/pennyshot/case'); ?>
+
     <!-- まずは小さく試し、誰か1人を動かす(参加申込)_テンプレートパーツ呼び出し -->
     <?php get_template_part('template-parts/pennyshot/entry'); ?>
-
-    <!-- 事例_テンプレートパーツ呼び出し　※2026/6/3時点では非表示 -->
-    <?php get_template_part('template-parts/pennyshot/case'); ?>
 
     <!-- 関連記事 -->
     <?php

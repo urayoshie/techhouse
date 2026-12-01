@@ -4335,3 +4335,71 @@ body:has(> .rd-children) {
         }
     }
 }
+
+// Case 以外のページに表示する「事例」セクション（template-parts/case/related-section.php）
+// デザイン：pennyshot_case.png（見出し・カード4件・もっと見るボタン）
+.case-related {
+    // .section-archive の上の余白（60px）は付けず、.section の上下の余白（PC 100px・SP 60px）だけにする
+    margin-top: 0;
+
+    .case-related__more {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        width: 240px;
+        height: 56px;
+        margin: auto;
+        border: solid 1px var(--main-color);
+        border-radius: 12px;
+
+        @media screen and (max-width: 768px) {
+            height: 48px;
+        }
+
+        p {
+            font-size: 1.6rem;
+            line-height: 1;
+
+            @media screen and (max-width: 768px) {
+                font-size: 1.4rem;
+            }
+        }
+
+        &:hover {
+            background-color: var(--main-color);
+
+            p {
+                color: var(--white-color);
+            }
+        }
+    }
+}
+
+// PennyShot Club のページ：プログラムの下の装飾（bg-deco_1.svg）を、事例セクションの上端に表示する
+// 装飾はもともと参加申込セクション（.pennyshot-club__section-contact）の上端にあり、プログラムとの間に表示されていた。
+// 事例セクションがプログラムと参加申込の間に入ったので、事例セクションがあるときは事例セクションの上端（プログラムとの間）に表示し、
+// 参加申込セクションの上端には出さない。事例の記事がなく事例セクションが出ないときは、今までどおり参加申込セクションの上端に表示される
+#pennyshot-club {
+    .case-related {
+        position: relative;
+
+        &::before {
+            position: absolute;
+            content: "";
+            display: block;
+            top: 0%;
+            left: 0%;
+            transform: translateY(-50%);
+            background-image: url(../images/pennyshot-club/bg-deco_1.svg);
+            background-repeat: no-repeat;
+            background-size: contain;
+            width: 4vw;
+            min-width: 36px;
+            aspect-ratio: 1 / 1.4;
+        }
+    }
+
+    .case-related + .pennyshot-club__section-contact::before {
+        display: none;
+    }
+}
