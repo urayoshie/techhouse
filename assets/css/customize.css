@@ -3606,6 +3606,7 @@ body:has(> .rd-children) {
   padding: 10px 16px;
   border-radius: 100px;
   background-color: var(--white-color);
+  font-size: 1.6rem;
   line-height: 1;
 }
 .case-insights .filter_tag.is-selected {
@@ -3621,6 +3622,7 @@ body:has(> .rd-children) {
   height: 48px;
   padding: 0 16px;
   border-radius: 12px;
+  font-size: 1.6rem;
   line-height: 1;
 }
 .case-insights .filter_clear_btn {
