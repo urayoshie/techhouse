@@ -519,6 +519,18 @@ function get_case_filter_terms($taxonomy, $sector_slug)
   }));
 }
 
+// 絞り込みモーダルに表示するタグ：その1次の公開記事で使われているカテゴリーだけを、作成順で取得
+// （get_case_filter_terms() のうち、その1次の公開記事に1件以上付いているもの。未使用のカテゴリーは表示しない）
+// ※ URLパラメータの確認（get_case_selected_filters()）は get_case_filter_terms() のまま。
+//   未使用のカテゴリーをURLで直接指定した場合は、今までどおり絞り込み結果0件（「まだ投稿がありません」）になる
+function get_case_used_filter_terms($taxonomy, $sector_slug)
+{
+  $used_ids = wp_list_pluck(get_case_terms($taxonomy, array('case_sector' => $sector_slug)), 'term_id');
+  return array_values(array_filter(get_case_filter_terms($taxonomy, $sector_slug), function ($term) use ($used_ids) {
+    return in_array($term->term_id, $used_ids, true);
+  }));
+}
+
 // 絞り込み条件（上の階層のカテゴリー）に当てはまる公開記事があるカテゴリーを、作成順で取得
 // 例：get_case_terms('case_function', array('case_sector' => 'startup')) → startup の記事に設定されている2次カテゴリー
 // 一覧ページのタブなどで、記事0件のリンク先が表示されないようにする

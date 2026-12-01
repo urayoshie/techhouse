@@ -7,17 +7,18 @@ $sector   = $args['sector'];
 $selected = $args['selected'];
 
 // モーダルに表示するグループ（デザインの並び順：サービス（3次）→ 機能・領域（2次））
+// タグは、この1次の公開記事で使われているカテゴリーだけ（functions.php の get_case_used_filter_terms()）
 // data-type は絞り込みURLのパラメータ名（?service=…&function=…）に合わせている
 $groups = array(
   array(
     'title' => 'サービス',
     'type'  => 'service',
-    'terms' => get_case_filter_terms('case_service', $sector->slug),
+    'terms' => get_case_used_filter_terms('case_service', $sector->slug),
   ),
   array(
     'title' => '機能・領域',
     'type'  => 'function',
-    'terms' => get_case_filter_terms('case_function', $sector->slug),
+    'terms' => get_case_used_filter_terms('case_function', $sector->slug),
   ),
 );
 ?>
