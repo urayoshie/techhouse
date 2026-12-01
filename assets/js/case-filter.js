@@ -12,6 +12,9 @@
   const openBtn = document.querySelector('.case-insights .filter_btn');
   if (!modal || !openBtn) return;
 
+  // グループ（URLパラメータ名）の一覧。適用時のURLのパラメータもこの並び順にする（functions.php の get_case_filter_url() と同じ形）
+  const TYPES = ['service', 'function'];
+
   const tags = modal.querySelectorAll('.filter_tag');
   const count = modal.querySelector('.filter_apply_btn__count');
   const applyBtn = modal.querySelector('.filter_apply_btn');
@@ -21,7 +24,10 @@
 
   // 選択中のタグのスラッグを、グループ（service / function）ごとに取得
   function getSelected() {
-    const selected = { service: [], function: [] };
+    const selected = {};
+    TYPES.forEach(function (type) {
+      selected[type] = [];
+    });
     modal.querySelectorAll('.filter_tag.is-selected').forEach(function (tag) {
       selected[tag.dataset.type].push(tag.dataset.slug);
     });
@@ -32,13 +38,16 @@
   // 何も選んでいないときは 0。数字が 0 のときは適用ボタンを非活性にする
   function updateCount() {
     const selected = getSelected();
-    if (selected.service.length === 0 && selected.function.length === 0) {
+    const hasSelection = TYPES.some(function (type) {
+      return selected[type].length > 0;
+    });
+    if (!hasSelection) {
       count.textContent = 0;
       applyBtn.disabled = !isFiltered; // 絞り込み中なら、絞り込みの解除のために押せるようにする
       return;
     }
     const matched = posts.filter(function (post) {
-      return Object.keys(selected).every(function (type) {
+      return TYPES.every(function (type) {
         if (selected[type].length === 0) return true; // このグループは条件なし
         return post[type].some(function (slug) {
           return selected[type].indexOf(slug) !== -1;
@@ -98,7 +107,7 @@
   applyBtn.addEventListener('click', function () {
     const selected = getSelected();
     const query = [];
-    ['service', 'function'].forEach(function (type) {
+    TYPES.forEach(function (type) {
       if (selected[type].length > 0) {
         query.push(type + '=' + selected[type].map(encodeURIComponent).join(','));
       }

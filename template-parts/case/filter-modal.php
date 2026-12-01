@@ -22,7 +22,7 @@ $groups = array(
   ),
 );
 ?>
-<div class="filter_modal" id="filterModal" role="dialog" aria-modal="true" aria-labelledby="filterModalTitle" data-base-url="<?php echo esc_url(home_url(get_case_term_path(array($sector)))); ?>">
+<div class="filter_modal" id="filterModal" role="dialog" aria-modal="true" aria-labelledby="filterModalTitle" data-base-url="<?php echo esc_url(get_case_sector_url($sector)); ?>">
   <div class="filter_modal__overlay"></div>
   <div class="filter_modal__content">
     <div class="filter_modal__header">
@@ -36,11 +36,11 @@ $groups = array(
           <?php $applied_slugs = wp_list_pluck($selected[$group['type']], 'slug'); ?>
           <div class="filter_modal__group">
             <p class="filter_modal__group__title bold"><?php echo esc_html($group['title']); ?></p>
+            <?php // data-applied：今のURLで絞り込み中のタグは 1（モーダルを開いたとき、この状態に戻す） ?>
             <ul class="filter_modal__list">
               <?php foreach ($group['terms'] as $term) : ?>
                 <?php $is_applied = in_array($term->slug, $applied_slugs, true); ?>
                 <li>
-                  <!-- data-applied：今のURLで絞り込み中のタグは 1（モーダルを開いたとき、この状態に戻す） -->
                   <button class="filter_tag<?php echo $is_applied ? ' is-selected' : ''; ?>" type="button" aria-pressed="<?php echo $is_applied ? 'true' : 'false'; ?>" data-type="<?php echo esc_attr($group['type']); ?>" data-slug="<?php echo esc_attr($term->slug); ?>" data-applied="<?php echo $is_applied ? '1' : '0'; ?>">
                     <?php echo esc_html($term->name); ?>
                   </button>

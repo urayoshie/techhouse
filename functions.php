@@ -41,8 +41,24 @@ add_action('init', function () {
     'rewrite' => ['slug' => 'case'],
   ]);
 
+  // メディア投稿専用カテゴリ
+  register_taxonomy('media_category', 'media_post', [
+    'label' => 'メディアカテゴリー',
+    'hierarchical' => true,
+    'show_in_rest' => true,
+    'rewrite' => ['slug' => 'insights'],
+  ]);
+
+  // R&Dメディア投稿専用カテゴリ
+  register_taxonomy('rd_media_category', 'rd_media_post', [
+    'label' => 'R&Dメディアカテゴリー',
+    'hierarchical' => true,
+    'show_in_rest' => true,
+    'rewrite' => ['slug' => 'rd/insights'],
+  ]);
+
   // Case投稿専用カテゴリ（1次・2次・3次）
-  // URLは /case/{1次}/{2次}/{3次}/{投稿スラッグ}/ 。2次・3次は1次ごとに同じスラッグ（bootup など）を使うため、
+  // 記事のURLは /case/{1次}/{3次}/{投稿スラッグ}/
   // 1つの階層カテゴリーにすると「スラッグ重複不可」の制約でスラッグに連番が付いてしまう。そのため1次・2次・3次を別のタクソノミーにしている
   // 内部名：1次 = case_sector（セクター）、2次 = case_function（機能・領域）、3次 = case_service（サービス）
   // ※ 登録順（1次→2次→3次）は taxonomy-case_sector.php が選ばれる条件になるので変えないこと
@@ -65,7 +81,7 @@ add_action('init', function () {
   ]);
 
   // 3次カテゴリー（サービス）：bootup / bootup-listingon / beyond-borders / pennyshot-club
-  // 3次の一覧ページは持たない。/case/{1次}/{3次}/ は /case/{1次}/ へリダイレクトする（記事URLは /case/{1次}/{3次}/{投稿名}/）
+  // 3次の一覧ページは持たない。/case/{1次}/{3次}/ は /case/{1次}/ へリダイレクトする（記事URLは /case/{1次}/{3次}/{投稿スラッグ}/）
   register_taxonomy('case_service', 'case_post', [
     'label' => 'Case 3次カテゴリー（サービス）',
     'hierarchical' => true,
@@ -82,25 +98,8 @@ add_action('init', function () {
     'public' => false,             // サイト側にページを作らない（サイトマップにも出さない）
     'show_ui' => true,             // 管理画面の「Case投稿 → Case パートナー」で一覧・修正できるようにする
     'show_in_rest' => true,        // 投稿画面（ブロックエディター）に入力欄を出す
-    'show_in_quick_edit' => true,
     'query_var' => false,
     'rewrite' => false,
-  ]);
-
-  // メディア投稿専用カテゴリ
-  register_taxonomy('media_category', 'media_post', [
-    'label' => 'メディアカテゴリー',
-    'hierarchical' => true,
-    'show_in_rest' => true,
-    'rewrite' => ['slug' => 'insights'],
-  ]);
-
-  // R&Dメディア投稿専用カテゴリ
-  register_taxonomy('rd_media_category', 'rd_media_post', [
-    'label' => 'R&Dメディアカテゴリー',
-    'hierarchical' => true,
-    'show_in_rest' => true,
-    'rewrite' => ['slug' => 'rd/insights'],
   ]);
 
   // お知らせラベル変更
@@ -230,7 +229,7 @@ add_filter('manage_case_post_posts_columns', function($columns) {
       $new_columns['thumbnail'] = 'サムネイル';
     }
     if ($key === 'title') {
-      // カテゴリー列は記事URL（/case/{1次}/{3次}/投稿名/）に使う 1次・3次を先に並べる
+      // カテゴリー列は記事URL（/case/{1次}/{3次}/{投稿スラッグ}/）に使う 1次・3次を先に並べる
       $new_columns['slug_path'] = 'スラッグパス';
       $new_columns['case_sector'] = '1次カテゴリー';
       $new_columns['case_service'] = '3次カテゴリー（サービス）';
@@ -258,10 +257,7 @@ add_action('manage_case_post_posts_custom_column', function($column, $post_id) {
   if (in_array($column, array('case_sector', 'case_function', 'case_service'), true)) {
     $terms = get_the_terms($post_id, $column);
     if (!empty($terms) && !is_wp_error($terms)) {
-      $term_names = array_map(function($term) {
-        return $term->name;
-      }, $terms);
-      echo esc_html(implode(', ', $term_names));
+      echo esc_html(implode(', ', wp_list_pluck($terms, 'name')));
     } else {
       echo '—';
     }
@@ -378,6 +374,10 @@ function custom_case_rewrite()
 }
 add_action('init', 'custom_case_rewrite');
 
+
+/*----------------------------------------------------------*/
+/* 記事URLの生成（お知らせ・メディア・R&Dメディア・Case） */
+/*----------------------------------------------------------*/
 // 投稿URLの生成を /news/カテゴリ/投稿名/ に変更
 add_filter('post_link', function ($url, $post) {
   if ($post->post_type !== 'post') return $url;
@@ -406,7 +406,7 @@ add_filter('post_type_link', function ($url, $post) {
   return home_url('/rd/insights/' . $term_slug . '/' . $post->post_name . '/');
 }, 10, 2);
 
-// case_postのURLを /case/{1次}/{3次}/投稿名/ に変更（2次はURLに含めない）
+// case_postのURLは /case/{1次}/{3次}/{投稿スラッグ}/ （2次はURLに含めない）
 // 1次・3次のどちらかが未設定の場合は、/case/ 配下のルール（階層の数で判定）と重ならないよう ?post_type=case_post&p=ID のURLにする
 // $leavename が true のとき（投稿編集画面のパーマリンク欄）は、スラッグ部分を %case_post% のまま返す。
 // こうしないと編集画面でスラッグが編集できない（WordPressは %case_post% の部分を「編集できるスラッグ」として扱うため）
@@ -426,29 +426,81 @@ add_filter('post_type_link', function ($url, $post, $leavename) {
 
 
 /*----------------------------------------------------------*/
+/* R&Dメディア：公開記事のあるカテゴリーの取得・AIOSEOサイトマップ表示の不具合対策 */
+/*----------------------------------------------------------*/
+// 公開記事が1件以上あるR&Dメディアカテゴリーを作成順（問い・機会探索 → 未来洞察・リサーチ → 仮説・実験）で取得
+// R&Dページのセクション・一覧ページのタブ表示と noindex の判定で同じ条件を使い、表示と index の状態がずれないようにする
+function get_rd_media_terms()
+{
+  $terms = get_terms(array(
+    'taxonomy'   => 'rd_media_category',
+    'hide_empty' => true,
+    'orderby'    => 'term_id',
+  ));
+  return is_wp_error($terms) ? array() : $terms;
+}
+
+// AIOSEOのサイトマップ表示用スタイル（/default-sitemap.xsl）で「R&Dメディア投稿 サイトマップ」が真っ白になる対策
+// AIOSEOはこのスタイルに投稿タイプ・タクソノミーの名前（singular_name）を変換せずに書き込むため、
+// 名前の「&」でXMLとして読み込めずエラーになる（AIOSEO v5.0.3 時点の不具合）。
+// このスタイルを生成するリクエストのときだけ「&」を「&amp;」に変換し、管理画面などの表示は変えない
+function is_aioseo_sitemap_xsl_request()
+{
+  $path = isset($_SERVER['REQUEST_URI']) ? wp_parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH) : '';
+  return is_string($path) && substr($path, -strlen('/default-sitemap.xsl')) === '/default-sitemap.xsl';
+}
+
+function escape_label_for_aioseo_sitemap_xsl($labels)
+{
+  if (is_aioseo_sitemap_xsl_request()) {
+    $labels->singular_name = esc_html($labels->singular_name);
+  }
+  return $labels;
+}
+add_filter('post_type_labels_rd_media_post', 'escape_label_for_aioseo_sitemap_xsl');
+add_filter('taxonomy_labels_rd_media_category', 'escape_label_for_aioseo_sitemap_xsl');
+
+
+/*----------------------------------------------------------*/
+/* 記事0件のページの noindex制御（R&Dメディア・Case） */
+/*----------------------------------------------------------*/
+// AIOSEOが出力する robots メタに noindex を追加する
+// （AIOSEOが robots メタを出力しているため、テーマで <meta name="robots"> を直接出すと重複するので、AIOSEOのフィルターで制御する）
+// ・/rd/insights/カテゴリスラッグ/：そのカテゴリーの公開記事が0件なら noindex
+// ・/rd/insights/：公開記事のあるカテゴリーが1つもなければ noindex
+// ・/rd/media/（R&Dの子ページ）：同上。記事0件のときは R&D Media のセクションが非表示になり中身がないため
+// ・/case/{1次}/（Case投稿の1次一覧）：その1次カテゴリーの公開記事が0件なら noindex
+// ・/case/（Case投稿の全記事一覧）：公開記事のある1次カテゴリーが1つもなければ noindex
+// 記事が入ると条件から外れ、AIOSEOの通常の設定（index）に戻る
+// ※ 記事0件のページも noindex になるだけで、画面は表示される（タブには公開記事のあるカテゴリーしか出さないので、タブからはリンクされない）
+add_filter('aioseo_robots_meta', function ($attributes) {
+  if (is_tax('rd_media_category')) {
+    $term = get_queried_object();
+    if ($term instanceof WP_Term && $term->count === 0) {
+      $attributes['noindex'] = 'noindex';
+    }
+  } elseif (is_post_type_archive('rd_media_post') || is_page('rd/media')) {
+    if (empty(get_rd_media_terms())) {
+      $attributes['noindex'] = 'noindex';
+    }
+  } elseif (is_tax('case_sector')) {
+    $term = get_queried_object();
+    if ($term instanceof WP_Term && $term->count === 0) {
+      $attributes['noindex'] = 'noindex';
+    }
+  } elseif (is_post_type_archive('case_post')) {
+    if (empty(get_case_terms('case_sector'))) {
+      $attributes['noindex'] = 'noindex';
+    }
+  }
+  return $attributes;
+});
+
+
+/*----------------------------------------------------------*/
 /* Case投稿：カテゴリーの取得・URL生成 */
 /*----------------------------------------------------------*/
-// Case投稿のカテゴリー（1次→2次→3次）のタクソノミー名
-function get_case_taxonomies()
-{
-  return array('case_sector', 'case_function', 'case_service');
-}
-
-// 投稿に設定された 1次・2次・3次カテゴリーを上の階層から順に取得（各階層とも最初の1つ）
-// 戻り値：array('case_sector' => WP_Term, 'case_function' => WP_Term, 'case_service' => WP_Term)
-// 上の階層が未設定の場合、それより下の階層は取得しない（URLのパスを作れないため）
-function get_case_post_terms($post_id)
-{
-  $result = array();
-  foreach (get_case_taxonomies() as $taxonomy) {
-    $terms = get_the_terms($post_id, $taxonomy);
-    if (empty($terms) || is_wp_error($terms)) break;
-    $result[$taxonomy] = $terms[0];
-  }
-  return $result;
-}
-
-// 記事URL（/case/{1次}/{3次}/投稿名/）に使うカテゴリーを取得（各カテゴリーとも最初の1つ）
+// 記事URL（/case/{1次}/{3次}/{投稿スラッグ}/）に使うカテゴリーを取得（各カテゴリーとも最初の1つ）
 // 戻り値：array('case_sector' => WP_Term, 'case_service' => WP_Term)。どちらかが未設定なら空の配列
 function get_case_post_url_terms($post_id)
 {
@@ -461,14 +513,32 @@ function get_case_post_url_terms($post_id)
   return $result;
 }
 
-// カテゴリーの配列（上の階層から順）からパスを作る
-// 例：startup・growth-capital → /case/startup/growth-capital/
+// 記事に付いている2次（機能・領域）の名前を、管理画面で作成した順（絞り込みモーダルと同じ並び）で取得
+// 一覧のカード（template-parts/case/card.php）と記事ページの情報欄（single-case_post.php）で使う
+function get_case_function_names($post_id)
+{
+  $terms = get_the_terms($post_id, 'case_function');
+  if (empty($terms) || is_wp_error($terms)) return array();
+
+  usort($terms, function ($a, $b) {
+    return $a->term_id - $b->term_id;
+  });
+  return wp_list_pluck($terms, 'name');
+}
+
+// カテゴリーの配列（1次 → 3次の順）からパスを作る
+// 例：array(startup) → /case/startup/（1次一覧）、array(startup, bootup) → /case/startup/bootup/（記事URLの投稿スラッグより前の部分）
 function get_case_term_path($terms)
 {
-  $slugs = array_map(function ($term) {
-    return $term->slug;
-  }, array_values($terms));
+  $slugs = wp_list_pluck(array_values($terms), 'slug');
   return '/case/' . (empty($slugs) ? '' : implode('/', $slugs) . '/');
+}
+
+// 1次一覧（/case/{1次}/）のURL
+// 例：get_case_sector_url(startup) → https://…/case/startup/
+function get_case_sector_url($sector)
+{
+  return home_url(get_case_term_path(array($sector)));
 }
 
 // 3次（サービス）のサービス紹介ページのURL（記事ページの情報欄「サービス」のリンク先）
@@ -498,6 +568,58 @@ function get_case_excluded_service_slugs()
   );
 }
 
+// 条件（$filters）に当てはまる公開記事のIDを取得
+// 例：get_case_post_ids(array('case_sector' => 'startup')) → startup の公開記事のID
+// 1回の表示で同じ条件を何度も使う（1次一覧ではモーダルのタグと「適用」の件数用データで3回）ため、結果を覚えておき2回目からは使い回す
+function get_case_post_ids($filters = array())
+{
+  static $cache = array();
+  $key = wp_json_encode($filters);
+  if (isset($cache[$key])) return $cache[$key];
+
+  $tax_query = array();
+  foreach ($filters as $filter_taxonomy => $slug) {
+    $tax_query[] = array(
+      'taxonomy' => $filter_taxonomy,
+      'field'    => 'slug',
+      'terms'    => $slug,
+    );
+  }
+
+  $cache[$key] = get_posts(array(
+    'post_type'      => 'case_post',
+    'posts_per_page' => -1,
+    'fields'         => 'ids',
+    'no_found_rows'  => true,
+    'tax_query'      => $tax_query,
+  ));
+  return $cache[$key];
+}
+
+// 条件（$filters）に当てはまる公開記事に付いているカテゴリーを、作成順で取得
+// 例：get_case_terms('case_sector') → 公開記事のある1次（一覧ページのタブ。記事0件の1次はタブに出さない）
+//     get_case_terms('case_function', array('case_sector' => 'startup')) → startup の公開記事に付いている2次（絞り込みモーダルのタグ）
+function get_case_terms($taxonomy, $filters = array())
+{
+  $post_ids = get_case_post_ids($filters);
+  if (empty($post_ids)) return array();
+
+  $terms = wp_get_object_terms($post_ids, $taxonomy);
+  if (is_wp_error($terms)) return array();
+
+  // 複数の記事に同じカテゴリーが付いている場合の重複を除き、作成順に並べる
+  $unique_terms = array();
+  foreach ($terms as $term) {
+    $unique_terms[$term->term_id] = $term;
+  }
+  ksort($unique_terms);
+  return array_values($unique_terms);
+}
+
+
+/*----------------------------------------------------------*/
+/* Case投稿：1次一覧（/case/{1次}/）の絞り込み */
+/*----------------------------------------------------------*/
 // 絞り込みモーダルに表示する2次・3次カテゴリーを、作成順で取得
 // 1次ごとに選べないカテゴリー（パス構成の資料で取り消し線になっているもの）は除く
 // 例：get_case_filter_terms('case_service', 'startup') → BootUp! / BootUp!×ListingOn! / PennyShot Club（Beyond Borders を除く）
@@ -531,41 +653,136 @@ function get_case_used_filter_terms($taxonomy, $sector_slug)
   }));
 }
 
-// 絞り込み条件（上の階層のカテゴリー）に当てはまる公開記事があるカテゴリーを、作成順で取得
-// 例：get_case_terms('case_function', array('case_sector' => 'startup')) → startup の記事に設定されている2次カテゴリー
-// 一覧ページのタブなどで、記事0件のリンク先が表示されないようにする
-function get_case_terms($taxonomy, $filters = array())
+// 1次一覧（/case/{1次}/）の絞り込みに使うURLパラメータ名と、対応するタクソノミー
+// 例：/case/startup/?service=bootup,bootup-listingon&function=growth-capital
+function get_case_filter_param_taxonomies()
 {
-  $tax_query = array();
-  foreach ($filters as $filter_taxonomy => $slug) {
-    $tax_query[] = array(
-      'taxonomy' => $filter_taxonomy,
-      'field'    => 'slug',
-      'terms'    => $slug,
-    );
-  }
-
-  $post_ids = get_posts(array(
-    'post_type'      => 'case_post',
-    'posts_per_page' => -1,
-    'fields'         => 'ids',
-    'no_found_rows'  => true,
-    'tax_query'      => $tax_query,
-  ));
-  if (empty($post_ids)) return array();
-
-  $terms = wp_get_object_terms($post_ids, $taxonomy);
-  if (is_wp_error($terms)) return array();
-
-  // 複数の記事に同じカテゴリーが付いている場合の重複を除き、作成順に並べる
-  $unique_terms = array();
-  foreach ($terms as $term) {
-    $unique_terms[$term->term_id] = $term;
-  }
-  ksort($unique_terms);
-  return array_values($unique_terms);
+  return array(
+    'service'  => 'case_service',  // 3次（サービス）
+    'function' => 'case_function', // 2次（機能・領域）
+  );
 }
 
+// URLパラメータから、選択中の絞り込み条件を取得する
+// 戻り値：array('service' => array(WP_Term, ...), 'function' => array(WP_Term, ...))
+// ・カンマ区切りの値を分けて、その1次で選べるカテゴリー（get_case_filter_terms()）だけを残す（存在しないスラッグは無視）
+// ・並び順はモーダルと同じ作成順にする（URLに書かれた順ではない）
+function get_case_selected_filters($sector_slug)
+{
+  $selected = array();
+  foreach (get_case_filter_param_taxonomies() as $param => $taxonomy) {
+    $selected[$param] = array();
+    if (!isset($_GET[$param]) || !is_string($_GET[$param])) continue;
+
+    $slugs = array_map('sanitize_title', explode(',', wp_unslash($_GET[$param])));
+    foreach (get_case_filter_terms($taxonomy, $sector_slug) as $term) {
+      if (in_array($term->slug, $slugs, true)) {
+        $selected[$param][] = $term;
+      }
+    }
+  }
+  return $selected;
+}
+
+// 絞り込み条件から、1次一覧のURLを作る
+// 例：get_case_filter_url($sector, array('service' => array('bootup'), 'function' => array())) → /case/startup/?service=bootup
+// 条件がすべて空なら /case/{1次}/ を返す
+function get_case_filter_url($sector, $slugs_by_param)
+{
+  $url = get_case_sector_url($sector);
+  $query = array();
+  foreach ($slugs_by_param as $param => $slugs) {
+    if (!empty($slugs)) {
+      $query[] = $param . '=' . implode(',', array_map('rawurlencode', $slugs)); // カンマは %2C にせずそのまま区切りに使う
+    }
+  }
+  return empty($query) ? $url : $url . '?' . implode('&', $query);
+}
+
+// 選択中の絞り込み条件から、指定した条件だけ外した1次一覧のURLを作る（選択中のタグの × のリンク先）
+// 例：/case/startup/?service=bootup,pennyshot-club で service の bootup を外す → /case/startup/?service=pennyshot-club
+// $selected_filters は get_case_selected_filters() の戻り値
+function get_case_filter_remove_url($sector, $selected_filters, $remove_param, $remove_slug)
+{
+  $slugs_by_param = array();
+  foreach ($selected_filters as $param => $terms) {
+    $slugs = wp_list_pluck($terms, 'slug');
+    if ($param === $remove_param) {
+      $slugs = array_values(array_diff($slugs, array($remove_slug)));
+    }
+    $slugs_by_param[$param] = $slugs;
+  }
+  return get_case_filter_url($sector, $slugs_by_param);
+}
+
+// 1次一覧の記事を、URLパラメータの条件で絞り込む
+// ・同じグループの中（例：BootUp! と BootUp!×ListingOn!）は「または」（OR：どちらかが付いている記事）
+// ・グループ同士（サービス と 機能・領域）は「かつ」（AND：両方の条件に当てはまる記事）
+add_action('pre_get_posts', function ($query) {
+  if (is_admin() || !$query->is_main_query() || !$query->is_tax('case_sector')) return;
+
+  $sector_slug = $query->get('case_sector');
+  $selected    = get_case_selected_filters($sector_slug);
+  $taxonomies  = get_case_filter_param_taxonomies();
+
+  // 1次の条件を先頭に入れておく
+  // （先頭にしないと、表示中のカテゴリー（get_queried_object()）が3次・2次の方になり、1次一覧のテンプレートで表示されなくなるため）
+  $tax_query = array(
+    'relation' => 'AND',
+    array(
+      'taxonomy' => 'case_sector',
+      'field'    => 'slug',
+      'terms'    => $sector_slug,
+    ),
+  );
+  foreach ($selected as $param => $terms) {
+    if (empty($terms)) continue;
+    $tax_query[] = array(
+      'taxonomy' => $taxonomies[$param],
+      'field'    => 'slug',
+      'terms'    => wp_list_pluck($terms, 'slug'),
+      'operator' => 'IN',
+    );
+  }
+  if (count($tax_query) > 2) {
+    $query->set('tax_query', $tax_query);
+  }
+});
+
+// 絞り込みモーダルで「適用」の数字（絞り込んだときの記事数）をブラウザ側で数えるためのデータ
+// その1次の公開記事ごとに、付いている3次・2次のスラッグを返す
+// 例：array(array('service' => array('bootup'), 'function' => array('growth-capital', 'experience-design')), ...)
+function get_case_filter_count_data($sector_slug)
+{
+  $post_ids = get_case_post_ids(array('case_sector' => $sector_slug));
+  if (empty($post_ids)) return array();
+  update_object_term_cache($post_ids, 'case_post'); // カテゴリーをまとめて読み込んでおく
+
+  $data = array();
+  foreach ($post_ids as $post_id) {
+    $item = array();
+    foreach (get_case_filter_param_taxonomies() as $param => $taxonomy) {
+      $terms = get_the_terms($post_id, $taxonomy);
+      $item[$param] = (!empty($terms) && !is_wp_error($terms)) ? wp_list_pluck($terms, 'slug') : array();
+    }
+    $data[] = $item;
+  }
+  return $data;
+}
+
+// 1次一覧（/case/{1次}/）だけ、ページの切り替えをアニメーションでつなぐ（View Transitions）
+// 絞り込みの適用・解除のたびにページを読み込み直すため、画面が白くなったり上下に動いたりするのを目立たなくする
+// ・切り替え前後のページの両方にこの指定が必要なので、1次一覧から1次一覧へ移動したときだけ効く（他のページには影響しない）
+// ・対応していないブラウザ（Firefox など）では、通常のページ移動になる
+add_action('wp_head', function () {
+  if (!is_tax('case_sector')) return;
+  echo '<style>@view-transition { navigation: auto; }</style>' . "\n";
+});
+
+
+/*----------------------------------------------------------*/
+/* Case投稿：投稿画面・保存時のチェック */
+/*----------------------------------------------------------*/
 // Case投稿のカテゴリーの選択をチェックし、問題があればエラーメッセージを返す（問題なければ空文字）
 // ・1次・3次はそれぞれ1つだけ選ぶ
 // ・2次（機能・領域）は1つ以上選ぶ（複数可）
@@ -600,7 +817,7 @@ function get_case_term_error($sector_ids, $service_ids, $function_ids)
   return '';
 }
 
-// 公開（予約投稿を含む）するときだけチェックする（下書きは1次・3次が未選択でも保存できる）
+// 公開（予約投稿を含む）するときだけチェックする（下書きは1次・2次・3次が未選択でも保存できる）
 function is_case_publish_status($status)
 {
   return in_array($status, array('publish', 'future'), true);
@@ -689,128 +906,10 @@ add_action('enqueue_block_editor_assets', function () {
   );
 });
 
-// 1次一覧（/case/{1次}/）の絞り込みに使うURLパラメータ名と、対応するタクソノミー
-// 例：/case/startup/?service=bootup,bootup-listingon&function=growth-capital
-function get_case_filter_param_taxonomies()
-{
-  return array(
-    'service'  => 'case_service',  // 3次（サービス）
-    'function' => 'case_function', // 2次（機能・領域）
-  );
-}
 
-// URLパラメータから、選択中の絞り込み条件を取得する
-// 戻り値：array('service' => array(WP_Term, ...), 'function' => array(WP_Term, ...))
-// ・カンマ区切りの値を分けて、その1次で選べるカテゴリー（get_case_filter_terms()）だけを残す（存在しないスラッグは無視）
-// ・並び順はモーダルと同じ作成順にする（URLに書かれた順ではない）
-function get_case_selected_filters($sector_slug)
-{
-  $selected = array();
-  foreach (get_case_filter_param_taxonomies() as $param => $taxonomy) {
-    $selected[$param] = array();
-    if (!isset($_GET[$param]) || !is_string($_GET[$param])) continue;
-
-    $slugs = array_map('sanitize_title', explode(',', wp_unslash($_GET[$param])));
-    foreach (get_case_filter_terms($taxonomy, $sector_slug) as $term) {
-      if (in_array($term->slug, $slugs, true)) {
-        $selected[$param][] = $term;
-      }
-    }
-  }
-  return $selected;
-}
-
-// 絞り込み条件から、1次一覧のURLを作る
-// 例：get_case_filter_url($sector, array('service' => array('bootup'), 'function' => array())) → /case/startup/?service=bootup
-// 条件がすべて空なら /case/{1次}/ を返す
-function get_case_filter_url($sector, $slugs_by_param)
-{
-  $url = home_url(get_case_term_path(array($sector)));
-  $query = array();
-  foreach ($slugs_by_param as $param => $slugs) {
-    if (!empty($slugs)) {
-      $query[] = $param . '=' . implode(',', array_map('rawurlencode', $slugs)); // カンマは %2C にせずそのまま区切りに使う
-    }
-  }
-  return empty($query) ? $url : $url . '?' . implode('&', $query);
-}
-
-// 1次一覧（/case/{1次}/）だけ、ページの切り替えをアニメーションでつなぐ（View Transitions）
-// 絞り込みの適用・解除のたびにページを読み込み直すため、画面が白くなったり上下に動いたりするのを目立たなくする
-// ・切り替え前後のページの両方にこの指定が必要なので、1次一覧から1次一覧へ移動したときだけ効く（他のページには影響しない）
-// ・対応していないブラウザ（Firefox など）では、通常のページ移動になる
-add_action('wp_head', function () {
-  if (!is_tax('case_sector')) return;
-  echo '<style>@view-transition { navigation: auto; }</style>' . "\n";
-});
-
-// 1次一覧の記事を、URLパラメータの条件で絞り込む
-// ・同じグループの中（例：BootUp! と BootUp!×ListingOn!）は「または」（OR：どちらかが付いている記事）
-// ・グループ同士（サービス と 機能・領域）は「かつ」（AND：両方の条件に当てはまる記事）
-add_action('pre_get_posts', function ($query) {
-  if (is_admin() || !$query->is_main_query() || !$query->is_tax('case_sector')) return;
-
-  $sector_slug = $query->get('case_sector');
-  $selected    = get_case_selected_filters($sector_slug);
-  $taxonomies  = get_case_filter_param_taxonomies();
-
-  // 1次の条件を先頭に入れておく
-  // （先頭にしないと、表示中のカテゴリー（get_queried_object()）が3次・2次の方になり、1次一覧のテンプレートで表示されなくなるため）
-  $tax_query = array(
-    'relation' => 'AND',
-    array(
-      'taxonomy' => 'case_sector',
-      'field'    => 'slug',
-      'terms'    => $sector_slug,
-    ),
-  );
-  foreach ($selected as $param => $terms) {
-    if (empty($terms)) continue;
-    $tax_query[] = array(
-      'taxonomy' => $taxonomies[$param],
-      'field'    => 'slug',
-      'terms'    => wp_list_pluck($terms, 'slug'),
-      'operator' => 'IN',
-    );
-  }
-  if (count($tax_query) > 2) {
-    $query->set('tax_query', $tax_query);
-  }
-});
-
-// 絞り込みモーダルで「適用」の数字（絞り込んだときの記事数）をブラウザ側で数えるためのデータ
-// その1次の公開記事ごとに、付いている3次・2次のスラッグを返す
-// 例：array(array('service' => array('bootup'), 'function' => array('growth-capital', 'experience-design')), ...)
-function get_case_filter_count_data($sector_slug)
-{
-  $post_ids = get_posts(array(
-    'post_type'      => 'case_post',
-    'posts_per_page' => -1,
-    'fields'         => 'ids',
-    'no_found_rows'  => true,
-    'tax_query'      => array(
-      array(
-        'taxonomy' => 'case_sector',
-        'field'    => 'slug',
-        'terms'    => $sector_slug,
-      ),
-    ),
-  ));
-  if (empty($post_ids)) return array();
-  update_object_term_cache($post_ids, 'case_post'); // カテゴリーをまとめて読み込んでおく
-
-  $data = array();
-  foreach ($post_ids as $post_id) {
-    $item = array();
-    foreach (get_case_filter_param_taxonomies() as $param => $taxonomy) {
-      $terms = get_the_terms($post_id, $taxonomy);
-      $item[$param] = (!empty($terms) && !is_wp_error($terms)) ? wp_list_pluck($terms, 'slug') : array();
-    }
-    $data[] = $item;
-  }
-  return $data;
-}
-
+/*----------------------------------------------------------*/
+/* Case投稿：リダイレクト */
+/*----------------------------------------------------------*/
 // /case/{1次}/{2次}/、/case/{1次}/{3次}/ を 1次の一覧 /case/{1次}/ へリダイレクトする
 // 例：/case/startup/experience-design/ → /case/startup/、/case/startup/bootup/ → /case/startup/
 // 1次が存在しない、または2階層目が2次・3次のどちらでもないURL（例：/case/startup/xxx/）は 404 にする
@@ -823,7 +922,7 @@ add_action('template_redirect', function () {
   $sector = get_term_by('slug', $sector_slug, 'case_sector');
   $sub    = get_term_by('slug', $sub_slug, 'case_function') ?: get_term_by('slug', $sub_slug, 'case_service');
   if ($sector && $sub) {
-    wp_safe_redirect(home_url(get_case_term_path(array($sector))), 301);
+    wp_safe_redirect(get_case_sector_url($sector), 301);
     exit;
   }
 
@@ -835,7 +934,7 @@ add_action('template_redirect', function () {
 
 // 記事のURLの1次・3次の部分が正しくないときは、正しい記事URLへリダイレクトする
 // 例：/case/corporate/bootup/test2/、/case/aaa/bbb/test2/ → /case/startup/pennyshot-club/test2/
-// 記事のURLは /case/{1次}/{3次}/{投稿名}/ で、リライトルール（custom_case_rewrite()）は投稿名だけで記事を探すため、
+// 記事のURLは /case/{1次}/{3次}/{投稿スラッグ}/ で、リライトルール（custom_case_rewrite()）は投稿スラッグだけで記事を探すため、
 // 1次・3次の部分が違っていても記事が表示されてしまう（同じ記事が複数のURLで開けてしまう）。
 // 投稿後に1次・3次を変えた場合も、古いURLから新しいURLへ移動できるようにする
 // ※ プレビュー・非公開の記事は対象外（管理画面からの確認を妨げないため）
@@ -857,74 +956,6 @@ add_action('template_redirect', function () {
   }
   wp_safe_redirect($permalink, 301);
   exit;
-});
-
-
-/*----------------------------------------------------------*/
-/* R&Dメディア：公開記事のあるカテゴリーの取得・noindex制御 */
-/*----------------------------------------------------------*/
-// 公開記事が1件以上あるR&Dメディアカテゴリーを作成順（問い・機会探索 → 未来洞察・リサーチ → 仮説・実験）で取得
-// R&Dページのセクション・一覧ページのタブ表示と noindex の判定で同じ条件を使い、表示と index の状態がずれないようにする
-function get_rd_media_terms()
-{
-  $terms = get_terms(array(
-    'taxonomy'   => 'rd_media_category',
-    'hide_empty' => true,
-    'orderby'    => 'term_id',
-  ));
-  return is_wp_error($terms) ? array() : $terms;
-}
-
-// AIOSEOのサイトマップ表示用スタイル（/default-sitemap.xsl）で「R&Dメディア投稿 サイトマップ」が真っ白になる対策
-// AIOSEOはこのスタイルに投稿タイプ・タクソノミーの名前（singular_name）を変換せずに書き込むため、
-// 名前の「&」でXMLとして読み込めずエラーになる（AIOSEO v5.0.3 時点の不具合）。
-// このスタイルを生成するリクエストのときだけ「&」を「&amp;」に変換し、管理画面などの表示は変えない
-function is_aioseo_sitemap_xsl_request()
-{
-  $path = isset($_SERVER['REQUEST_URI']) ? wp_parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH) : '';
-  return is_string($path) && substr($path, -strlen('/default-sitemap.xsl')) === '/default-sitemap.xsl';
-}
-
-function escape_label_for_aioseo_sitemap_xsl($labels)
-{
-  if (is_aioseo_sitemap_xsl_request()) {
-    $labels->singular_name = esc_html($labels->singular_name);
-  }
-  return $labels;
-}
-add_filter('post_type_labels_rd_media_post', 'escape_label_for_aioseo_sitemap_xsl');
-add_filter('taxonomy_labels_rd_media_category', 'escape_label_for_aioseo_sitemap_xsl');
-
-// AIOSEOが出力する robots メタに noindex を追加する
-// （AIOSEOが robots メタを出力しているため、テーマで <meta name="robots"> を直接出すと重複するので、AIOSEOのフィルターで制御する）
-// ・/rd/insights/カテゴリスラッグ/：そのカテゴリーの公開記事が0件なら noindex
-// ・/rd/insights/：公開記事のあるカテゴリーが1つもなければ noindex
-// ・/rd/media/（R&Dの子ページ）：同上。記事0件のときは R&D Media のセクションが非表示になり中身がないため
-// ・/case/{1次}/（Case投稿の1次一覧）：その1次カテゴリーの公開記事が0件なら noindex
-// ・/case/（Case投稿の全記事一覧）：公開記事のある1次カテゴリーが1つもなければ noindex
-// 記事が入ると条件から外れ、AIOSEOの通常の設定（index）に戻る
-// ※ 記事0件のページも noindex になるだけで、画面は表示される（タブには公開記事のあるカテゴリーしか出さないので、タブからはリンクされない）
-add_filter('aioseo_robots_meta', function ($attributes) {
-  if (is_tax('rd_media_category')) {
-    $term = get_queried_object();
-    if ($term instanceof WP_Term && $term->count === 0) {
-      $attributes['noindex'] = 'noindex';
-    }
-  } elseif (is_post_type_archive('rd_media_post') || is_page('rd/media')) {
-    if (empty(get_rd_media_terms())) {
-      $attributes['noindex'] = 'noindex';
-    }
-  } elseif (is_tax('case_sector')) {
-    $term = get_queried_object();
-    if ($term instanceof WP_Term && $term->count === 0) {
-      $attributes['noindex'] = 'noindex';
-    }
-  } elseif (is_post_type_archive('case_post')) {
-    if (empty(get_case_terms('case_sector'))) {
-      $attributes['noindex'] = 'noindex';
-    }
-  }
-  return $attributes;
 });
 
 
@@ -1001,150 +1032,3 @@ function limit_category_to_one()
 }
 add_action('admin_footer-post.php', 'limit_category_to_one');
 add_action('admin_footer-post-new.php', 'limit_category_to_one');
-
-
-/*----------------------------------------------------------*/
-/* 事例（case）：投稿タイプ・タクソノミー登録 */
-/*----------------------------------------------------------*/
-// add_action('init', function () {
-
-//   // 事例
-//   register_post_type('case', [
-//     'label' => '事例投稿',
-//     'public' => true,
-//     'menu_position' => 7,
-//     'menu_icon' => 'dashicons-admin-post',
-//     'supports' => ['thumbnail', 'title', 'editor'],
-//     'has_archive' => true,
-//     'show_in_rest' => true,
-//     'rewrite' => ['slug' => 'case', 'with_front' => false],
-//   ]);
-
-//   // カテゴリ1
-//   register_taxonomy('case_sector', 'case', [
-//     'label' => 'カテゴリ1',
-//     'hierarchical' => true,
-//     'show_in_rest' => true,
-//     'show_admin_column' => true,
-//     'rewrite' => false,
-//   ]);
-
-//   // カテゴリ2
-//   register_taxonomy('case_service', 'case', [
-//     'label' => 'カテゴリ2',
-//     'hierarchical' => true,
-//     'show_in_rest' => true,
-//     'show_admin_column' => true,
-//     'rewrite' => false,
-//   ]);
-
-//   // カテゴリ3
-//   register_taxonomy('case_program', 'case', [
-//     'label' => 'カテゴリ3',
-//     'hierarchical' => true,
-//     'show_in_rest' => true,
-//     'show_admin_column' => true,
-//     'rewrite' => false,
-//   ]);
-// });
-
-
-/*----------------------------------------------------------*/
-/* 事例：タームの初期登録 */
-/*----------------------------------------------------------*/
-// add_action('init', function () {
-
-//   $case_sector_terms = ['startup', 'corporate', 'individual'];
-//   foreach ($case_sector_terms as $slug) {
-//     if (!term_exists($slug, 'case_sector')) {
-//       wp_insert_term($slug, 'case_sector', ['slug' => $slug]);
-//     }
-//   }
-
-//   $case_service_terms = [
-//     'growth-capital',
-//     'experience-design',
-//     'advanced-tech',
-//     'people-architect',
-//     'integrate-systems',
-//   ];
-//   foreach ($case_service_terms as $slug) {
-//     if (!term_exists($slug, 'case_service')) {
-//       wp_insert_term($slug, 'case_service', ['slug' => $slug]);
-//     }
-//   }
-
-//   $case_program_terms = [
-//     'bootup',
-//     'bootup-listingon',
-//     'beyond-borders',
-//     'pennyshot-club',
-//   ];
-//   foreach ($case_program_terms as $slug) {
-//     if (!term_exists($slug, 'case_program')) {
-//       wp_insert_term($slug, 'case_program', ['slug' => $slug]);
-//     }
-//   }
-// }, 20);
-
-
-/*----------------------------------------------------------*/
-/* 事例：パーマリンクを /case/{sector}/{service}/{program}/{投稿名}/ に変更 */
-/*----------------------------------------------------------*/
-// add_filter('post_type_link', function ($url, $post) {
-//   if ($post->post_type !== 'case') return $url;
-
-//   $sector_terms = get_the_terms($post->ID, 'case_sector');
-//   $service_terms = get_the_terms($post->ID, 'case_service');
-//   $program_terms = get_the_terms($post->ID, 'case_program');
-
-//   if (empty($sector_terms) || is_wp_error($sector_terms)) return $url;
-//   if (empty($service_terms) || is_wp_error($service_terms)) return $url;
-//   if (empty($program_terms) || is_wp_error($program_terms)) return $url;
-
-//   $sector_slug = $sector_terms[0]->slug;
-//   $service_slug = $service_terms[0]->slug;
-//   $program_slug = $program_terms[0]->slug;
-
-//   return home_url('/case/' . $sector_slug . '/' . $service_slug . '/' . $program_slug . '/' . $post->post_name . '/');
-// }, 10, 2);
-
-// // /case/{sector}/{service}/{program}/{投稿名}/ のリライトルール
-// function custom_case_rewrite()
-// {
-//   // 個別記事
-//   add_rewrite_rule(
-//     '^case/([^/]+)/([^/]+)/([^/]+)/([^/]+)/?$',
-//     'index.php?post_type=case&name=$matches[4]',
-//     'top'
-//   );
-
-//   // /case/ アーカイブ
-//   add_rewrite_rule(
-//     '^case/?$',
-//     'index.php?post_type=case',
-//     'top'
-//   );
-
-//   // /case/{sector}/ 大カテゴリ一覧
-//   add_rewrite_rule(
-//     '^case/([^/]+)/?$',
-//     'index.php?case_sector=$matches[1]',
-//     'top'
-//   );
-
-//   // /case/{sector}/{service}/ 中カテゴリ一覧
-//   add_rewrite_rule(
-//     '^case/([^/]+)/([^/]+)/?$',
-//     'index.php?case_sector=$matches[1]&case_service=$matches[2]',
-//     'top'
-//   );
-// }
-// add_action('init', 'custom_case_rewrite');
-
-
-// require_once get_template_directory() . '/inc/case-labels.php';
-
-
-
-

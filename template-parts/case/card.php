@@ -6,15 +6,8 @@
 $service_terms = get_the_terms(get_the_ID(), 'case_service');
 $service_name  = (!empty($service_terms) && !is_wp_error($service_terms)) ? $service_terms[0]->name : '';
 
-// 2次カテゴリー（機能・領域）：複数。管理画面で作成した順（絞り込みモーダルと同じ並び）にする
-$function_terms = get_the_terms(get_the_ID(), 'case_function');
-$function_names = array();
-if (!empty($function_terms) && !is_wp_error($function_terms)) {
-  usort($function_terms, function ($a, $b) {
-    return $a->term_id - $b->term_id;
-  });
-  $function_names = wp_list_pluck($function_terms, 'name');
-}
+// 2次カテゴリー（機能・領域）：複数。管理画面で作成した順（functions.php の get_case_function_names()）
+$function_names = get_case_function_names(get_the_ID());
 ?>
 <li class="archive__item case-card">
   <a href="<?php the_permalink(); ?>">

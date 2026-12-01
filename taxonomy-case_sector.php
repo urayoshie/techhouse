@@ -9,9 +9,6 @@ $current_sector = get_queried_object();
 // 選択中の絞り込み条件（functions.php の get_case_selected_filters()）
 $selected_filters = get_case_selected_filters($current_sector->slug);
 $selected_count   = count($selected_filters['service']) + count($selected_filters['function']);
-
-// 公開記事のある1次カテゴリー（functions.php の get_case_terms()）
-$terms = get_case_terms('case_sector');
 ?>
 
 <!-- メディア一覧（taxonomy-media_category.php）と同じ見た目にするため、id はメディア一覧と共通の media_post を使用 -->
@@ -33,54 +30,11 @@ $terms = get_case_terms('case_sector');
     <div class="inner">
 
       <div class="news_contents">
-        <?php if (!empty($terms)) : ?>
-          <!-- タブ（1次カテゴリー） -->
-          <div class="archive__tab sp-none">
-            <ul class="archive__tab__list">
-              <li class="archive__tab__item">
-                <a href="<?php echo esc_url(home_url('/case/')); ?>">
-                  <p class="medium">すべて</p>
-                </a>
-              </li>
-
-              <?php foreach ($terms as $term) : ?>
-                <li class="archive__tab__item <?php echo ($current_sector->term_id == $term->term_id) ? 'is-active' : ''; ?>">
-                  <a href="<?php echo esc_url(home_url(get_case_term_path(array($term)))); ?>">
-                    <p class="medium"><?php echo esc_html($term->name); ?></p>
-                  </a>
-                </li>
-              <?php endforeach; ?>
-            </ul>
-          </div>
-
-          <!-- SP用カスタムドロップダウン（1次カテゴリー） -->
-          <div class="archive__dropdown">
-            <!-- 選択中のタブ -->
-            <div class="archive__dropdown__selected archive__tab__item is-active">
-              <p class="medium"><?php echo esc_html($current_sector->name); ?></p>
-              <span class="archive__dropdown__arrow"></span>
-            </div>
-
-            <!-- ドロップダウンリスト -->
-            <ul class="archive__dropdown__list">
-              <li class="archive__tab__item">
-                <a href="<?php echo esc_url(home_url('/case/')); ?>">
-                  <p>すべて</p>
-                </a>
-              </li>
-              <?php foreach ($terms as $term) : ?>
-                <li class="archive__tab__item <?php echo ($current_sector->term_id == $term->term_id) ? 'is-active' : ''; ?>">
-                  <a href="<?php echo esc_url(home_url(get_case_term_path(array($term)))); ?>">
-                    <p><?php echo esc_html($term->name); ?></p>
-                  </a>
-                </li>
-              <?php endforeach; ?>
-            </ul>
-          </div>
-        <?php endif; ?>
+        <!-- タブ・SP用ドロップダウン（1次カテゴリー。表示中の1次を選択中にする） -->
+        <?php get_template_part('template-parts/case/sector-tabs', null, array('current' => $current_sector)); ?>
 
         <!-- カテゴリー名 + 絞り込みボタン -->
-        <!-- .case_section__cat-title・.filter_btn は common.scss の既存スタイル（旧試作で用意されていたもの）を使用 -->
+        <!-- .case_section__cat-title・.filter_btn は common.scss の既存スタイルを使用 -->
         <!-- id="case-list"：絞り込みの適用・解除でページが切り替わった後、この見出しの位置から表示するための目印 -->
         <div class="case_section__cat-title mt-60" id="case-list">
           <h2><?php echo esc_html($current_sector->name); ?></h2>
@@ -105,18 +59,12 @@ $terms = get_case_terms('case_sector');
         <!-- 選択中の絞り込み条件（× を押すと、その条件だけ外した一覧へ移動） -->
         <?php if ($selected_count > 0) : ?>
           <ul class="case-filter-chips mt-24">
-            <?php foreach ($selected_filters as $param => $terms) : ?>
-              <?php foreach ($terms as $term) : ?>
-                <?php
-                // この条件だけ外したURL
-                $remaining = array();
-                foreach ($selected_filters as $p => $ts) {
-                  $remaining[$p] = array_diff(wp_list_pluck($ts, 'slug'), $p === $param ? array($term->slug) : array());
-                }
-                ?>
+            <?php foreach ($selected_filters as $param => $param_terms) : ?>
+              <?php foreach ($param_terms as $chip_term) : ?>
                 <li>
-                  <a class="case-filter-chips__item" href="<?php echo esc_url(get_case_filter_url($current_sector, $remaining) . '#case-list'); ?>" aria-label="<?php echo esc_attr($term->name); ?>の絞り込みを解除">
-                    <?php echo esc_html($term->name); ?>
+                  <!-- リンク先：この条件だけ外した一覧（functions.php の get_case_filter_remove_url()） -->
+                  <a class="case-filter-chips__item" href="<?php echo esc_url(get_case_filter_remove_url($current_sector, $selected_filters, $param, $chip_term->slug) . '#case-list'); ?>" aria-label="<?php echo esc_attr($chip_term->name); ?>の絞り込みを解除">
+                    <?php echo esc_html($chip_term->name); ?>
                   </a>
                 </li>
               <?php endforeach; ?>
@@ -146,14 +94,14 @@ $terms = get_case_terms('case_sector');
       <?php if ($wp_query->max_num_pages > 1) : ?>
         <div class="pagenation">
           <?php
-          $args = array(
+          $pagination_args = array(
             'mid_size' => 3,
             'prev_text' => ' ',
             'next_text' => ' ',
             'screen_reader_text' => ' ',
           );
 
-          the_posts_pagination($args);
+          the_posts_pagination($pagination_args);
           ?>
         </div>
       <?php endif; ?>
@@ -165,6 +113,7 @@ $terms = get_case_terms('case_sector');
 </main>
 
 <!-- 絞り込みモーダルの動き（このページだけで読み込む） -->
-<script src="<?php echo get_template_directory_uri(); ?>/assets/js/case-filter.js" defer></script>
+<!-- ?の後ろはファイルの更新日時。JSを更新したときにブラウザが古いJSを使い続けないようにする -->
+<script src="<?php echo get_template_directory_uri(); ?>/assets/js/case-filter.js?<?php echo filemtime(get_template_directory() . '/assets/js/case-filter.js'); ?>" defer></script>
 
 <?php get_footer(); ?>

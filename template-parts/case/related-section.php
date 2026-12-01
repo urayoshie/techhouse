@@ -9,9 +9,10 @@
 // ・記事が1件もないときは、セクションごと表示しない（ページの index・noindex は変えない）
 // ・カードは Case の一覧と同じ（template-parts/case/card.php）。記事は同じタブで開く
 // ・今後、ほかの3次・2次の画面に表示するときも、このパーツを値を変えて呼び出す
-$related_taxonomy = $args['taxonomy'];
-$related_slug     = $args['slug'];
-$related_more_url = $args['more_url'];
+$related_taxonomy = isset($args['taxonomy']) ? $args['taxonomy'] : '';
+$related_slug     = isset($args['slug']) ? $args['slug'] : '';
+$related_more_url = isset($args['more_url']) ? $args['more_url'] : '';
+if ($related_taxonomy === '' || $related_slug === '' || $related_more_url === '') return; // 値が足りないときは何も表示しない
 
 $related_case_query = new WP_Query(array(
   'post_type'      => 'case_post',
@@ -29,7 +30,6 @@ $related_case_query = new WP_Query(array(
 <?php if ($related_case_query->have_posts()) : ?>
   <section class="section-archive section case-related">
     <div class="inner">
-      <!-- .center は要素の箱を中央に置くクラスで文字は寄らないため、文字を中央に寄せる .text-center を使う -->
       <h2 class="bold text-center line-height-1">事例</h2>
 
       <ul class="archive__list mt-60">
