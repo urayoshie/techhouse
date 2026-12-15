@@ -1,17 +1,26 @@
+<?php get_header(); ?>
+
 <?php
-require_once get_template_directory() . '/inc/case-labels.php';
-get_header();
+// /case/{1次}/ の一覧（2次・3次の一覧ページは持たず、functions.php の template_redirect で /case/{1次}/ へリダイレクトしている）
+// 2次・3次での絞り込みは、絞り込みモーダルで行い、URLパラメータで表す（例：/case/startup/?service=bootup&function=growth-capital）
+// 記事の絞り込み自体は functions.php の pre_get_posts で行っている
+$current_sector = get_queried_object();
+
+// 選択中の絞り込み条件（functions.php の get_case_selected_filters()）
+$selected_filters = get_case_selected_filters($current_sector->slug);
+$selected_count   = count($selected_filters['service']) + count($selected_filters['function']);
 ?>
 
-<main id="case">
-    <div class="p_header">
+<!-- メディア一覧（taxonomy-media_category.php）と同じ見た目にするため、id はメディア一覧と共通の media_post を使用 -->
+<main id="media_post" class="case-insights">
+  <div class="p_header">
     <?php get_template_part('template-parts/p-header'); ?>
     <div class="inner">
       <div class="sec_title">
         <img src="<?php echo get_template_directory_uri(); ?>/assets/images/common/title.png" alt="">
         <div class="sec_title_text">
           <h1>Case</h1>
-          <p class="sec_title_jp">事例紹介</p>
+          <p class="sec_title_jp">事例</p>
         </div>
       </div>
     </div>
@@ -20,238 +29,82 @@ get_header();
   <section class="section-archive section">
     <div class="inner">
 
-      <?php
-      $current_term = get_queried_object();
-      $terms = get_terms(array(
-        'taxonomy' => 'case_sector',
-        'hide_empty' => true,
-      ));
-      ?>
+      <div class="news_contents">
+        <!-- タブ・SP用ドロップダウン（1次カテゴリー。表示中の1次を選択中にする） -->
+        <?php get_template_part('template-parts/case/sector-tabs', null, array('current' => $current_sector)); ?>
 
-      <!-- タブ -->
-      <?php if (!empty($terms) && !is_wp_error($terms)) : ?>
-        <div class="archive__tab sp-none">
-          <ul class="archive__tab__list">
-            <!-- すべて -->
-            <li class="archive__tab__item <?php echo (!($current_term instanceof WP_Term)) ? 'is-active' : ''; ?>">
-              <a href="<?php echo esc_url(home_url('/case/')); ?>">
-                <p class="medium">すべて</p>
-              </a>
-            </li>
+        <!-- カテゴリー名 + 絞り込みボタン -->
+        <!-- .case_section__cat-title・.filter_btn は common.scss の既存スタイルを使用 -->
+        <!-- id="case-list"：絞り込みの適用・解除でページが切り替わった後、この見出しの位置から表示するための目印 -->
+        <div class="case_section__cat-title mt-60" id="case-list">
+          <h2><?php echo esc_html($current_sector->name); ?></h2>
+          <!-- 絞り込みモーダルを開くボタン -->
+          <?php
+          // この1次カテゴリーに公開記事が1件もないときは、ボタンを非活性（disabled）にする
+          // ※ 絞り込み結果の件数ではなく、1次カテゴリー全体の公開記事数（$current_sector->count）で判定する
+          // ※ 非活性ではなく非表示にする可能性あり。その場合は $has_case_posts が false のときにボタンを出力しないようにする
+          $has_case_posts = ($current_sector->count > 0);
+          ?>
+          <!-- 絞り込み中は is-filtered（黒いボタン）にして、絞り込んだ結果の記事数を表示する（モーダルの「適用」の数字と同じ） -->
+          <!-- チップの × で条件を外すとページが移動するので、移動先で記事数が数え直される -->
+          <button class="filter_btn<?php echo $selected_count > 0 ? ' is-filtered' : ''; ?>" type="button" <?php disabled(!$has_case_posts); ?>>
+            <img src="<?php echo get_template_directory_uri(); ?>/assets/images/case/filter_alt.svg" alt="">
+            <p class="medium">絞り込み</p>
+            <?php if ($selected_count > 0) : ?>
+              <span class="filter_btn__count"><?php echo esc_html($wp_query->found_posts); ?></span>
+            <?php endif; ?>
+          </button>
+        </div>
 
-            <?php foreach ($terms as $term) : ?>
-              <li class="archive__tab__item <?php echo ($current_term instanceof WP_Term && $current_term->term_id == $term->term_id) ? 'is-active' : ''; ?>">
-                <a href="<?php echo esc_url(home_url('/case/' . $term->slug . '/')); ?>">
-                  <p class="medium"><?php echo esc_html($term->name); ?></p>
-                </a>
-              </li>
+        <!-- 選択中の絞り込み条件（× を押すと、その条件だけ外した一覧へ移動） -->
+        <?php if ($selected_count > 0) : ?>
+          <ul class="case-filter-chips mt-24">
+            <?php foreach ($selected_filters as $param => $param_terms) : ?>
+              <?php foreach ($param_terms as $chip_term) : ?>
+                <li>
+                  <!-- リンク先：この条件だけ外した一覧（functions.php の get_case_filter_remove_url()） -->
+                  <a class="case-filter-chips__item" href="<?php echo esc_url(get_case_filter_remove_url($current_sector, $selected_filters, $param, $chip_term->slug) . '#case-list'); ?>" aria-label="<?php echo esc_attr($chip_term->name); ?>の絞り込みを解除">
+                    <?php echo esc_html($chip_term->name); ?>
+                  </a>
+                </li>
+              <?php endforeach; ?>
             <?php endforeach; ?>
           </ul>
-        </div>
-      <?php endif; ?>
+        <?php endif; ?>
 
-      <!-- 記事一覧 -->
-      <?php
-      $tax_query = [
-        'relation' => 'AND',
-        [
-          'taxonomy' => 'case_sector',
-          'field'    => 'slug',
-          'terms'    => $current_term->slug,
-        ],
-      ];
+        <!-- 絞り込みモーダル -->
+        <?php get_template_part('template-parts/case/filter-modal', null, array('sector' => $current_sector, 'selected' => $selected_filters)); ?>
 
-      // case_service の絞り込み
-      if (!empty($_GET['case_service'])) {
-        $service_slugs = explode(',', sanitize_text_field($_GET['case_service']));
-        $tax_query[] = [
-          'taxonomy' => 'case_service',
-          'field'    => 'slug',
-          'terms'    => $service_slugs,
-          'operator' => 'IN',
-        ];
-      }
-
-      // case_program の絞り込み
-      if (!empty($_GET['case_program'])) {
-        $program_slugs = explode(',', sanitize_text_field($_GET['case_program']));
-        $tax_query[] = [
-          'taxonomy' => 'case_program',
-          'field'    => 'slug',
-          'terms'    => $program_slugs,
-          'operator' => 'IN',
-        ];
-      }
-
-      $query = new WP_Query([
-        'post_type'      => 'case',
-        'posts_per_page' => 12,
-        'tax_query'      => $tax_query,
-      ]);
-      ?>
-
-      <div class="case_section__cat-title mt-60">
-        <h2 class="bold"><?php echo esc_html($current_term->name); ?></h2>
-        <button class="filter_btn radius-9999" type="button">
-          <img src="<?php echo get_template_directory_uri(); ?>/assets/images/common/icon_filter.svg" alt="絞り込み">
-          <p class="medium">絞り込み</p>
-        </button>
+        <!-- 記事リスト -->
+        <?php if (have_posts()) : ?>
+          <ul class="archive__list mt-24 pb-4">
+            <?php while (have_posts()) : the_post(); ?>
+              <?php get_template_part('template-parts/case/card'); ?>
+            <?php endwhile; ?>
+          </ul>
+        <?php elseif ($selected_count > 0) : ?>
+          <!-- 絞り込んだ結果が0件のとき -->
+          <!-- モーダルでは0件になる条件で適用できないので、URLを直接開いたときや、適用後に記事が非公開になったときだけ表示される -->
+          <p class="center no-post mt-60">まだ投稿がありません</p>
+        <?php endif; ?>
+        <?php // 絞り込みなしで記事が0件のときにテキスト（「準備中」など）を表示する場合は、すぐ上の endif の直前に「else :」を追加し、その中に入れる ?>
       </div>
 
-      <div class="filter_modal" id="filterModal">
-        <div class="filter_modal__overlay"></div>
-        <div class="filter_modal__content radius-16">
-          <div class="filter_modal__header">
-            <h4 class="bold">絞り込み</h4>
-            <button class="filter_modal__close" type="button">✕</button>
-          </div>
-
-          <div class="filter_modal__body">
+      <!-- ページネーション -->
+      <?php if ($wp_query->max_num_pages > 1) : ?>
+        <div class="pagenation">
           <?php
-          // 現在のsectorに紐づく記事IDを取得
-          $current_sector_post_ids = get_posts([
-            'post_type'      => 'case',
-            'posts_per_page' => -1,
-            'fields'         => 'ids',
-            'tax_query'      => [[
-              'taxonomy' => 'case_sector',
-              'field'    => 'slug',
-              'terms'    => $current_term->slug,
-            ]],
-          ]);
+          $pagination_args = array(
+            'mid_size' => 3,
+            'prev_text' => ' ',
+            'next_text' => ' ',
+            'screen_reader_text' => ' ',
+          );
 
-          // 該当記事が存在するcase_serviceのタームのみ取得
-          $filtered_service_terms = !empty($current_sector_post_ids)
-            ? get_terms([
-                'taxonomy'   => 'case_service',
-                'hide_empty' => true,
-                'object_ids' => $current_sector_post_ids,
-              ])
-            : [];
-
-          // 該当記事が存在するcase_programのタームのみ取得
-          $filtered_program_terms = !empty($current_sector_post_ids)
-            ? get_terms([
-                'taxonomy'   => 'case_program',
-                'hide_empty' => true,
-                'object_ids' => $current_sector_post_ids,
-              ])
-            : [];
-
-          $current_sector_map = isset($case_label_map[$current_term->slug])
-            ? $case_label_map[$current_term->slug] : [];
+          the_posts_pagination($pagination_args);
           ?>
-
-          <!-- サービス -->
-          <div class="filter_modal__group">
-            <p class="filter_modal__group__title bold mt-32 mb-16">サービス</p>
-            <ul class="filter_modal__list">
-              <?php foreach ($filtered_program_terms as $pt) :
-                $label = '';
-                foreach ($current_sector_map as $service_slug => $service_data) {
-                  if (isset($service_data['programs'][$pt->slug])
-                    && $service_data['programs'][$pt->slug] !== null) {
-                    $label = $service_data['programs'][$pt->slug];
-                    break;
-                  }
-                }
-                if (empty($label)) $label = $pt->name;
-              ?>
-                <li>
-                  <button class="filter_tag radius-9999" type="button" data-type="program" data-slug="<?php echo esc_attr($pt->slug); ?>">
-                    <p><?php echo esc_html($label); ?></p>
-                  </button>
-                </li>
-              <?php endforeach; ?>
-            </ul>
-          </div>
-
-          <!-- 機能・領域 -->
-          <div class="filter_modal__group mt-32">
-            <p class="filter_modal__group__title bold mb-16">機能・領域</p>
-            <ul class="filter_modal__list">
-              <?php foreach ($filtered_service_terms as $st) :
-                $label = '';
-                if (isset($case_label_map[$current_term->slug][$st->slug]['label'])) {
-                  $label = $case_label_map[$current_term->slug][$st->slug]['label'];
-                }
-                if (empty($label)) $label = $st->name;
-              ?>
-                <li>
-                  <button class="filter_tag radius-9999" type="button" data-type="service" data-slug="<?php echo esc_attr($st->slug); ?>">
-                   <p><?php echo esc_html($label); ?></p>
-                  </button>
-                </li>
-              <?php endforeach; ?>
-            </ul>
-          </div>
-          </div>
-
-          <div class="filter_modal__footer mt-32">
-            <button class="filter_clear_btn radius-16 line-height-1" type="button"><p>クリア</p></button>
-            <button class="filter_apply_btn radius-16 line-height-1" type="button"><p>適用</p></button>
-          </div>
         </div>
-      </div>
-
-      <?php if ($query->have_posts()) : ?>
-        <ul class="archive__list archive__list mt-24 pb-4">
-          <?php while ($query->have_posts()) : $query->the_post(); ?>
-            <?php
-            $post_sector_terms  = get_the_terms(get_the_ID(), 'case_sector');
-            $post_service_terms = get_the_terms(get_the_ID(), 'case_service');
-            $post_program_terms = get_the_terms(get_the_ID(), 'case_program');
-
-            $post_sector  = (!empty($post_sector_terms)  && !is_wp_error($post_sector_terms))  ? $post_sector_terms[0]  : null;
-            $post_service = (!empty($post_service_terms) && !is_wp_error($post_service_terms)) ? $post_service_terms[0] : null;
-            $post_program = (!empty($post_program_terms) && !is_wp_error($post_program_terms)) ? $post_program_terms[0] : null;
-
-            $service_label = '';
-            $program_label = '';
-
-            if ($post_sector && $post_service && isset($case_label_map[$post_sector->slug][$post_service->slug]['label'])) {
-                $service_label = $case_label_map[$post_sector->slug][$post_service->slug]['label'];
-            }
-
-            if ($post_sector && $post_service && $post_program && isset($case_label_map[$post_sector->slug][$post_service->slug]['programs'][$post_program->slug])) {
-                $program_label = $case_label_map[$post_sector->slug][$post_service->slug]['programs'][$post_program->slug];
-            }
-            ?>
-            <li class="archive__item">
-              <a href="<?php the_permalink(); ?>">
-                <div class="archive__item__wrapper">
-                  <!-- サムネイル -->
-                  <div class="thumbnail">
-                    <?php if (has_post_thumbnail()) : ?>
-                      <?php the_post_thumbnail(''); ?>
-                    <?php else : ?>
-                      <img src="<?php echo get_template_directory_uri(); ?>/assets/images/common/no-image.png" alt="">
-                    <?php endif; ?>
-                  </div>
-
-                  <!-- タイトル -->
-                  <p class="title bold mt-8 pb-12 line-height-15"><?php the_title(); ?></p>
-
-                  <!-- カテゴリ -->
-                  <?php if (!empty($service_label)) : ?>
-                    <p class="category mt-12 font-size-small line-height-1">
-                      <?php echo esc_html($service_label); ?>
-                    </p>
-                  <?php endif; ?>
-
-                  <?php if (!empty($program_label)) : ?>
-                    <p class="category mt-8 font-size-small line-height-1">
-                      <?php echo esc_html($program_label); ?>
-                    </p>
-                  <?php endif; ?>
-                </div>
-              </a>
-            </li>
-          <?php endwhile; ?>
-          <?php wp_reset_postdata(); ?>
-        </ul>
       <?php endif; ?>
-
     </div>
   </section>
 
@@ -259,80 +112,8 @@ get_header();
 
 </main>
 
-<script>
-  const urlParams = new URLSearchParams(window.location.search);
-  const activeServices = urlParams.get('case_service')
-    ? urlParams.get('case_service').split(',') : [];
-  const activePrograms = urlParams.get('case_program')
-    ? urlParams.get('case_program').split(',') : [];
-
-  document.querySelectorAll('.filter_tag').forEach(function(btn) {
-    if (btn.dataset.type === 'service' && activeServices.includes(btn.dataset.slug)) {
-      btn.classList.add('is-selected');
-    }
-    if (btn.dataset.type === 'program' && activePrograms.includes(btn.dataset.slug)) {
-      btn.classList.add('is-selected');
-    }
-  });
-
-  const filterBtn    = document.querySelector('.filter_btn');
-  const filterModal  = document.getElementById('filterModal');
-  const closeBtn     = document.querySelector('.filter_modal__close');
-  const overlay      = document.querySelector('.filter_modal__overlay');
-  const clearBtn     = document.querySelector('.filter_clear_btn');
-
-  // モーダルを開く
-  filterBtn.addEventListener('click', function() {
-    filterModal.classList.add('is-open');
-  });
-
-  // モーダルを閉じる（×ボタン・オーバーレイ）
-  closeBtn.addEventListener('click', function() {
-    filterModal.classList.remove('is-open');
-  });
-  overlay.addEventListener('click', function() {
-    filterModal.classList.remove('is-open');
-  });
-
-  // タグの選択トグル
-  document.querySelectorAll('.filter_tag').forEach(function(btn) {
-    btn.addEventListener('click', function() {
-      this.classList.toggle('is-selected');
-    });
-  });
-
-  // クリアボタン
-  clearBtn.addEventListener('click', function() {
-    document.querySelectorAll('.filter_tag').forEach(function(btn) {
-      btn.classList.remove('is-selected');
-    });
-  });
-
-  // 適用ボタン
-  document.querySelector('.filter_apply_btn').addEventListener('click', function() {
-    const selectedServices = [];
-    const selectedPrograms = [];
-
-    document.querySelectorAll('.filter_tag.is-selected').forEach(function(btn) {
-      if (btn.dataset.type === 'service') {
-        selectedServices.push(btn.dataset.slug);
-      } else if (btn.dataset.type === 'program') {
-        selectedPrograms.push(btn.dataset.slug);
-      }
-    });
-
-    const params = new URLSearchParams();
-    if (selectedServices.length > 0) {
-      params.set('case_service', selectedServices.join(','));
-    }
-    if (selectedPrograms.length > 0) {
-      params.set('case_program', selectedPrograms.join(','));
-    }
-
-    const baseUrl = window.location.pathname;
-    const queryString = params.toString();
-    window.location.href = baseUrl + (queryString ? '?' + queryString : '');
-  });
-</script>
+<!-- 絞り込みモーダルの動き（このページだけで読み込む） -->
+<!-- ?の後ろはファイルの更新日時。JSを更新したときにブラウザが古いJSを使い続けないようにする -->
+<script src="<?php echo get_template_directory_uri(); ?>/assets/js/case-filter.js?<?php echo filemtime(get_template_directory() . '/assets/js/case-filter.js'); ?>" defer></script>
 
 <?php get_footer(); ?>

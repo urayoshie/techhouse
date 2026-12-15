@@ -939,6 +939,23 @@
         }
     }
 }
+.media-profile {
+    margin-bottom: 0;
+
+    &__img {
+        img {
+            margin-bottom: 0 !important;
+        }
+    }
+
+    &__name {
+        font-size: 2.0rem;
+
+        @media (max-width: 768px) {
+            font-size: 1.6rem;
+        }
+    }
+}
 
 /*----------------------------------------------------------*/
 /* メディア投稿ページ固有 */
@@ -978,69 +995,6 @@
     ol,
     table {
         margin-bottom: 1.2em;
-    }
-}
-
-
-/*----------------------------------------------------------*/
-/* メディア一覧ページ固有 */
-/*----------------------------------------------------------*/
-#case {
-    .archive {
-        &__item {
-            .title {
-                border-bottom: solid 1px #CCCCCC;
-            }
-        }
-    }
-
-    .case_section {
-        &__cat-title {
-            display: flex;
-            flex-wrap: wrap;
-            justify-content: space-between;
-            gap: 16px;
-        }
-    }
-
-    .filter_btn {
-        display: flex;
-        gap: 8px;
-        padding: 12px;
-        border: solid 1px #CCCCCC;
-
-        img {
-            width: 24px;
-            aspect-ratio: 1 / 1;
-        }
-    }
-}
-
-
-/*----------------------------------------------------------*/
-/* 活動実績詳細ページ固有 */
-/*----------------------------------------------------------*/
-#case_post {
-    .section-post {
-        .info-box {
-            display: grid;
-            gap: 12px;
-            border-left: solid 4px #CCCCCC;
-            padding-left: 20px;
-
-            p {
-                margin-bottom: 0;
-            }
-
-            &__item {
-                display: flex;
-
-                .title {
-                    color: #787878;
-                    min-width: 72px;
-                }
-            }
-        }
     }
 }
 
@@ -4065,5 +4019,396 @@ body:has(> .rd-children) {
         @media screen and (max-width: 768px) {
             font-size: 2.4rem;
         }
+    }
+}
+
+/*----------------------------------------------------------*/
+/* CASEページ固有 */
+/*----------------------------------------------------------*/
+// Case（事例）一覧カード（template-parts/case/card.php）
+.case-card {
+    .case-card__terms {
+        padding-top: 8px;
+        border-top: solid 1px #CCCCCC;
+        color: #787878;
+        line-height: 1.6;
+    }
+
+    // common.scss で p に font-size: 1.6rem が指定されているため、p に直接指定する
+    .case-card__service,
+    .case-card__function {
+        font-size: 1.2rem;
+    }
+
+    // 2次は1行まで。はみ出す分は末尾を「…」にする（2次を多く選ぶと改行されるため）
+    .case-card__function {
+        overflow: hidden;
+        white-space: nowrap;
+        text-overflow: ellipsis;
+    }
+}
+
+// Case（事例）1次一覧（taxonomy-case_sector.php）：絞り込みボタン・選択中の条件のチップ・見出し
+.case-insights {
+    // 絞り込みボタン
+    // common.scss の .filter_btn を、デザインに合わせて枠線を薄いグレー・角丸8px・高さ固定に変更
+    .filter_btn {
+        height: 40px;
+        padding: 0 12px;
+        border-color: #CCCCCC;
+        border-radius: 8px;
+        color: var(--main-color);
+
+        p {
+            font-size: 1.4rem;
+            line-height: 1;
+        }
+    }
+
+    // 絞り込みボタンの非活性（1次カテゴリーに公開記事がないとき）
+    .filter_btn:disabled {
+        opacity: 0.4;
+        cursor: not-allowed;
+
+        &:hover {
+            opacity: 0.4;
+        }
+    }
+
+    // 絞り込み中の表示
+    // ・絞り込みボタン：絞り込み中は黒いボタン、選択中の条件の数を白い丸で表示
+    // ・選択中の条件のチップ：右寄せで並べ、× を押すとその条件を外す
+    .filter_btn.is-filtered {
+        background-color: var(--main-color);
+        border-color: var(--main-color);
+        color: var(--white-color);
+
+        img {
+            filter: brightness(0) invert(1); // アイコンを白にする
+        }
+    }
+
+    .filter_btn__count {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        min-width: 20px;
+        height: 20px;
+        padding: 0 4px;
+        border-radius: 100px;
+        background-color: var(--white-color);
+        color: var(--main-color);
+        font-size: 1.2rem;
+        line-height: 1;
+    }
+
+    .case-filter-chips {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: flex-end;
+        gap: 8px 16px;
+    }
+
+    .case-filter-chips__item {
+        position: relative;
+        display: inline-flex;
+        align-items: center;
+        height: 32px;
+        padding: 0 32px 0 12px;
+        border: solid 1px #CCCCCC;
+        border-radius: 100px;
+        font-size: 1.2rem;
+        line-height: 1;
+
+        // × の線
+        &::before,
+        &::after {
+            content: "";
+            position: absolute;
+            top: 50%;
+            right: 12px;
+            width: 10px;
+            height: 1.5px;
+            background-color: var(--main-color);
+        }
+
+        &::before {
+            transform: translateY(-50%) rotate(45deg);
+        }
+
+        &::after {
+            transform: translateY(-50%) rotate(-45deg);
+        }
+
+        &:hover {
+            opacity: 0.7;
+        }
+    }
+
+    // 絞り込みの適用・解除の後、URLの #case-list で1次の見出しの位置から表示するときに、固定ヘッダーに隠れないよう上に余白を取る
+    #case-list {
+        scroll-margin-top: 200px;
+
+        @media screen and (max-width: 1000px) {
+            scroll-margin-top: 130px;
+        }
+    }
+
+    // 1次一覧の見出しと絞り込みボタン（画面幅540px以下）
+    // ・見出しの横にボタンを置く幅がなく見出しが何度も改行されるため、ボタンを見出しの下に右寄せで表示する
+    // ・絞り込みボタンは左右の余白・アイコンを小さくして幅を詰め、「絞り込み」が改行されないようにする
+    // ※ 上の .filter_btn の指定より後ろに置くこと（同じ指定を540px以下で上書きするため）
+    @media screen and (max-width: 540px) {
+        .case_section__cat-title {
+            flex-direction: column;
+            align-items: flex-start;
+            gap: 16px;
+        }
+
+        .filter_btn {
+            align-self: flex-end;
+            flex-shrink: 0;
+            gap: 4px;
+            padding: 0 8px;
+            white-space: nowrap;
+
+            img {
+                width: 20px;
+                height: 20px;
+            }
+        }
+    }
+}
+
+// Case（事例）1次一覧の絞り込みモーダル（template-parts/case/filter-modal.php）
+// common.scss の .filter_modal・.filter_tag などを、デザインに合わせて調整
+.case-insights {
+    .filter_modal {
+        &__content {
+            padding: 32px 24px 24px;
+            border-radius: 16px;
+        }
+
+        &__header {
+            align-items: center;
+        }
+
+        &__title {
+            font-size: 2.4rem;
+            line-height: 1;
+        }
+
+        // ×ボタン（2本の線で×を描く）
+        &__close {
+            position: relative;
+            width: 24px;
+            height: 24px;
+            padding: 0;
+            border: none;
+
+            &::before,
+            &::after {
+                content: "";
+                position: absolute;
+                top: 50%;
+                left: 50%;
+                width: 18px;
+                height: 2px;
+                background-color: var(--main-color);
+            }
+
+            &::before {
+                transform: translate(-50%, -50%) rotate(45deg);
+            }
+
+            &::after {
+                transform: translate(-50%, -50%) rotate(-45deg);
+            }
+        }
+
+        &__body {
+            margin-top: 32px;
+        }
+
+        &__group {
+            & + .filter_modal__group {
+                margin-top: 32px;
+            }
+
+            &__title {
+                margin-bottom: 16px;
+            }
+        }
+
+        &__list {
+            gap: 12px;
+        }
+
+        &__footer {
+            margin-top: 32px;
+            gap: 16px;
+            border-top: none;
+        }
+    }
+
+    .filter_tag {
+        padding: 10px 16px;
+        border-radius: 100px;
+        background-color: var(--white-color);
+        font-size: 1.6rem; // デザインどおり16px（指定しないと reset.css の font: inherit で本文の14pxになる）
+        line-height: 1;
+
+        &.is-selected {
+            border-color: var(--main-color);
+            background-color: var(--main-color);
+            color: var(--white-color);
+        }
+    }
+
+    .filter_clear_btn,
+    .filter_apply_btn {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        height: 48px;
+        padding: 0 16px;
+        border-radius: 12px;
+        font-size: 1.6rem;
+        line-height: 1;
+    }
+
+    .filter_clear_btn {
+        background-color: var(--white-color);
+    }
+
+    // 適用ボタンの数字（白い丸）
+    .filter_apply_btn__count {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        min-width: 24px;
+        height: 24px;
+        padding: 0 6px;
+        border-radius: 100px;
+        background-color: var(--white-color);
+        color: var(--main-color);
+        font-size: 1.2rem;
+    }
+
+    // 適用ボタンの非活性（数字が 0 のとき。assets/js/case-filter.js）
+    .filter_apply_btn:disabled {
+        opacity: 0.4;
+        cursor: not-allowed;
+
+        &:hover {
+            opacity: 0.4;
+        }
+    }
+}
+
+// Case 記事ページの情報欄（パートナー・サービス・機能・領域。single-case_post.php）
+// 左に縦線、左側に項目名（グレー）、右側に内容
+.case-insights {
+    .case-post-info {
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+        margin: 32px 0 48px;
+        padding: 4px 0 4px 16px;
+        border-left: solid 3px #CCCCCC;
+    }
+
+    .case-post-info__row {
+        display: flex;
+        gap: 24px;
+        font-size: 1.4rem;
+        line-height: 1.6;
+
+        dt {
+            flex-shrink: 0;
+            width: 80px; // 項目名（最長5文字：パートナー・機能・領域）が改行されない幅（5文字分 約63px ＋ 余裕）
+            color: #787878;
+            font-weight: 400; // reset.css で dt が bold になっているので戻す
+        }
+
+        dd {
+            margin: 0;
+        }
+    }
+
+    // 情報欄のリンク（サービス）
+    .case-post-info__row dd a {
+        text-decoration: underline;
+
+        &:hover {
+            opacity: 0.7;
+        }
+    }
+}
+
+// Case 以外のページに表示する「事例」セクション（template-parts/case/related-section.php）
+// デザイン：pennyshot_case.png（見出し・カード4件・もっと見るボタン）
+.case-related {
+    margin-top: 0;
+
+    .case-related__more {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        width: 240px;
+        height: 56px;
+        margin: auto;
+        border: solid 1px var(--main-color);
+        border-radius: 12px;
+
+        @media screen and (max-width: 768px) {
+            height: 48px;
+        }
+
+        p {
+            font-size: 1.6rem;
+            line-height: 1;
+
+            @media screen and (max-width: 768px) {
+                font-size: 1.4rem;
+            }
+        }
+
+        &:hover {
+            background-color: var(--main-color);
+
+            p {
+                color: var(--white-color);
+            }
+        }
+    }
+}
+
+// PennyShot Club のページ：プログラムの下の装飾（bg-deco_1.svg）を、事例セクションの上端に表示する
+// 装飾はもともと参加申込セクション（.pennyshot-club__section-contact）の上端にあり、プログラムとの間に表示されていた。
+// 事例セクションがプログラムと参加申込の間に入ったので、事例セクションがあるときは事例セクションの上端（プログラムとの間）に表示し、
+// 参加申込セクションの上端には出さない。事例の記事がなく事例セクションが出ないときは、今までどおり参加申込セクションの上端に表示される
+#pennyshot-club {
+    .case-related {
+        position: relative;
+
+        &::before {
+            position: absolute;
+            content: "";
+            display: block;
+            top: 0%;
+            left: 0%;
+            transform: translateY(-50%);
+            background-image: url(../images/pennyshot-club/bg-deco_1.svg);
+            background-repeat: no-repeat;
+            background-size: contain;
+            width: 4vw;
+            min-width: 36px;
+            aspect-ratio: 1 / 1.4;
+        }
+    }
+
+    .case-related + .pennyshot-club__section-contact::before {
+        display: none;
     }
 }

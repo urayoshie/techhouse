@@ -2048,11 +2048,6 @@ form .recapcha-txt a {
 /*----------------------------------------------------------*/
 /* アーカイブページ共通 */
 /*----------------------------------------------------------*/
-#case .article-list:has(.no-post) {
-  grid-template-columns: 1fr;
-  display: block;
-}
-
 .no-post {
   margin-top: 120px;
   margin-bottom: 120px;

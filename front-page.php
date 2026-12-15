@@ -165,6 +165,46 @@
       </div>
     </section>
 
+    <?php
+    // Case：公開記事が0件のときはセクションごと非表示（見出しだけの空セクションにしないため）
+    $case_query = new WP_Query(array(
+      'post_type'      => 'case_post',
+      'posts_per_page' => 4,
+    ));
+    ?>
+    <?php if ($case_query->have_posts()) : ?>
+      <section id="case" class="section-archive section">
+        <div class="inner top-sec">
+          <div class="sec_title">
+            <img src="<?php echo get_template_directory_uri(); ?>/assets/images/common/title.png" alt="">
+            <div class="sec_title_text">
+              <h1>Case</h1>
+              <p class="sec_title_jp">事例</p>
+            </div>
+          </div>
+          <div class="sec_contents">
+            <ul class="archive__list">
+              <?php while ($case_query->have_posts()) : $case_query->the_post(); ?>
+                <!-- カードは Case の一覧ページと同じ（template-parts/case/card.php：アイキャッチ・タイトル・横線・3次・2次） -->
+                <?php get_template_part('template-parts/case/card'); ?>
+              <?php endwhile; ?>
+              <?php wp_reset_postdata(); ?>
+            </ul>
+
+            <div class="mt-60 text-center">
+              <a class="link_btn" href="<?php echo esc_url(home_url('/case/')); ?>">
+                <p>すべて見る</p>
+              </a>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <div class="inner">
+        <div class="separator"></div>
+      </div>
+    <?php endif; ?>
+
     <section id="media" class="section-archive section">
       <div class="inner top-sec">
         <div class="sec_title">
