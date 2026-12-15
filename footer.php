@@ -29,9 +29,11 @@
             <li><a href="<?php echo home_url('/style'); ?>">
                 <p class="bold">STYLE</p>
               </a></li>
+            <?php if (!empty(get_case_terms('case_sector'))) : // Case の公開記事が0件のときは CASE を表示しない ?>
             <li><a href="<?php echo home_url('/case/'); ?>">
                 <p class="bold">CASE</p>
               </a></li>
+            <?php endif; ?>
             <li><a href="<?php echo home_url('/insights'); ?>">
                 <p class="bold">MEDIA</p>
               </a></li>

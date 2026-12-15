@@ -29,9 +29,9 @@ add_action('init', function () {
     'rewrite' => ['slug' => 'rd/insights'],
   ]);
 
-  // Case投稿（事例）
+  // 事例投稿
   register_post_type('case_post', [
-    'label' => 'Case投稿',
+    'label' => '事例投稿',
     'public' => true,
     'menu_position' => 8,
     'menu_icon' => 'dashicons-admin-post',
@@ -57,7 +57,7 @@ add_action('init', function () {
     'rewrite' => ['slug' => 'rd/insights'],
   ]);
 
-  // Case投稿専用カテゴリ（1次・2次・3次）
+  // 事例投稿専用カテゴリ（1次・2次・3次）
   // 記事のURLは /case/{1次}/{3次}/{投稿スラッグ}/
   // 1つの階層カテゴリーにすると「スラッグ重複不可」の制約でスラッグに連番が付いてしまう。そのため1次・2次・3次を別のタクソノミーにしている
   // 内部名：1次 = case_sector（セクター）、2次 = case_function（機能・領域）、3次 = case_service（サービス）
@@ -96,7 +96,7 @@ add_action('init', function () {
     'label' => 'Case パートナー',
     'hierarchical' => false,
     'public' => false,             // サイト側にページを作らない（サイトマップにも出さない）
-    'show_ui' => true,             // 管理画面の「Case投稿 → Case パートナー」で一覧・修正できるようにする
+    'show_ui' => true,             // 管理画面の「事例投稿 → Case パートナー」で一覧・修正できるようにする
     'show_in_rest' => true,        // 投稿画面（ブロックエディター）に入力欄を出す
     'query_var' => false,
     'rewrite' => false,
@@ -219,7 +219,7 @@ add_action('manage_rd_media_post_posts_custom_column', function($column, $post_i
 
 
 /*----------------------------------------------------------*/
-/* 管理画面：Case投稿一覧にカテゴリ・サムネイル・スラッグパス列を追加 */
+/* 管理画面：事例投稿一覧にカテゴリ・サムネイル・スラッグパス列を追加 */
 /*----------------------------------------------------------*/
 add_filter('manage_case_post_posts_columns', function($columns) {
   $new_columns = array();
@@ -332,7 +332,7 @@ function custom_news_rewrite()
 
 add_action('init', 'custom_news_rewrite');
 
-// Case投稿のリライトルール
+// 事例投稿のリライトルール
 // /case/ 配下は階層の数（1〜3）だけでページの種類を判定するため、ページ送り（/page/2/）のルールを先に登録する
 // （先に登録しないと /case/page/2/ が「1次=page・2次=2」の一覧として扱われてしまう）
 function custom_case_rewrite()
@@ -469,8 +469,9 @@ add_filter('taxonomy_labels_rd_media_category', 'escape_label_for_aioseo_sitemap
 // ・/rd/insights/カテゴリスラッグ/：そのカテゴリーの公開記事が0件なら noindex
 // ・/rd/insights/：公開記事のあるカテゴリーが1つもなければ noindex
 // ・/rd/media/（R&Dの子ページ）：同上。記事0件のときは R&D Media のセクションが非表示になり中身がないため
-// ・/case/{1次}/（Case投稿の1次一覧）：その1次カテゴリーの公開記事が0件なら noindex
-// ・/case/（Case投稿の全記事一覧）：公開記事のある1次カテゴリーが1つもなければ noindex
+// ・/case/{1次}/（事例投稿の1次一覧）：その1次カテゴリーの公開記事が0件なら noindex
+// ・/case/（事例投稿の全記事一覧）：公開記事のある1次カテゴリーが1つもなければ noindex
+// ・/service/pennyshot-club/case/（PennyShot Club の子ページ）：3次「pennyshot-club」の公開記事が0件なら noindex。記事0件のときは見出し（事例）だけのページになるため
 // 記事が入ると条件から外れ、AIOSEOの通常の設定（index）に戻る
 // ※ 記事0件のページも noindex になるだけで、画面は表示される（タブには公開記事のあるカテゴリーしか出さないので、タブからはリンクされない）
 add_filter('aioseo_robots_meta', function ($attributes) {
@@ -492,13 +493,18 @@ add_filter('aioseo_robots_meta', function ($attributes) {
     if (empty(get_case_terms('case_sector'))) {
       $attributes['noindex'] = 'noindex';
     }
+  } elseif (is_page('service/pennyshot-club/case')) {
+    $term = get_term_by('slug', 'pennyshot-club', 'case_service'); // count は公開記事の数
+    if (!$term || $term->count === 0) {
+      $attributes['noindex'] = 'noindex';
+    }
   }
   return $attributes;
 });
 
 
 /*----------------------------------------------------------*/
-/* Case投稿：カテゴリーの取得・URL生成 */
+/* 事例投稿：カテゴリーの取得・URL生成 */
 /*----------------------------------------------------------*/
 // 記事URL（/case/{1次}/{3次}/{投稿スラッグ}/）に使うカテゴリーを取得（各カテゴリーとも最初の1つ）
 // 戻り値：array('case_sector' => WP_Term, 'case_service' => WP_Term)。どちらかが未設定なら空の配列
@@ -618,7 +624,7 @@ function get_case_terms($taxonomy, $filters = array())
 
 
 /*----------------------------------------------------------*/
-/* Case投稿：1次一覧（/case/{1次}/）の絞り込み */
+/* 事例投稿：1次一覧（/case/{1次}/）の絞り込み */
 /*----------------------------------------------------------*/
 // 絞り込みモーダルに表示する2次・3次カテゴリーを、作成順で取得
 // 1次ごとに選べないカテゴリー（パス構成の資料で取り消し線になっているもの）は除く
@@ -781,9 +787,9 @@ add_action('wp_head', function () {
 
 
 /*----------------------------------------------------------*/
-/* Case投稿：投稿画面・保存時のチェック */
+/* 事例投稿：投稿画面・保存時のチェック */
 /*----------------------------------------------------------*/
-// Case投稿のカテゴリーの選択をチェックし、問題があればエラーメッセージを返す（問題なければ空文字）
+// 事例投稿のカテゴリーの選択をチェックし、問題があればエラーメッセージを返す（問題なければ空文字）
 // ・1次・3次はそれぞれ1つだけ選ぶ
 // ・2次（機能・領域）は1つ以上選ぶ（複数可）
 // ・3次は、その1次で使えるもの（get_case_excluded_service_slugs() に入っていないもの）だけ
@@ -883,7 +889,7 @@ add_action('admin_notices', function () {
   echo '<div class="notice notice-error is-dismissible"><p>' . esc_html($error) . '</p></div>';
 });
 
-// Case投稿の投稿画面（ブロックエディター）で、1次・3次カテゴリーの選択欄を差し替えるJS
+// 事例投稿の投稿画面（ブロックエディター）で、1次・3次カテゴリーの選択欄を差し替えるJS
 // ・1次・3次は1つだけ選べる（ラジオボタン）
 // ・1次を選ぶまで3次は選べない。1次を選ぶと、その1次で使える3次だけを表示する
 add_action('enqueue_block_editor_assets', function () {
@@ -908,7 +914,7 @@ add_action('enqueue_block_editor_assets', function () {
 
 
 /*----------------------------------------------------------*/
-/* Case投稿：リダイレクト */
+/* 事例投稿：リダイレクト */
 /*----------------------------------------------------------*/
 // /case/{1次}/{2次}/、/case/{1次}/{3次}/ を 1次の一覧 /case/{1次}/ へリダイレクトする
 // 例：/case/startup/experience-design/ → /case/startup/、/case/startup/bootup/ → /case/startup/

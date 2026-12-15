@@ -939,6 +939,23 @@
         }
     }
 }
+.media-profile {
+    margin-bottom: 0;
+
+    &__img {
+        img {
+            margin-bottom: 0 !important;
+        }
+    }
+
+    &__name {
+        font-size: 2.0rem;
+
+        @media (max-width: 768px) {
+            font-size: 1.6rem;
+        }
+    }
+}
 
 /*----------------------------------------------------------*/
 /* メディア投稿ページ固有 */
@@ -4005,9 +4022,10 @@ body:has(> .rd-children) {
     }
 }
 
-
+/*----------------------------------------------------------*/
+/* CASEページ固有 */
+/*----------------------------------------------------------*/
 // Case（事例）一覧カード（template-parts/case/card.php）
-// .case-card は Case の一覧カードにだけ付けているので、他のページには影響しない
 .case-card {
     .case-card__terms {
         padding-top: 8px;
@@ -4016,15 +4034,19 @@ body:has(> .rd-children) {
         line-height: 1.6;
     }
 
-    // 3次・2次の文字はデザインどおり12px（PC・SP共通）
     // common.scss で p に font-size: 1.6rem が指定されているため、p に直接指定する
     .case-card__service,
     .case-card__function {
         font-size: 1.2rem;
     }
-}
 
-// 以下の .case-insights は Case の一覧ページ・記事ページの main にだけ付けているので、他のページには影響しない
+    // 2次は1行まで。はみ出す分は末尾を「…」にする（2次を多く選ぶと改行されるため）
+    .case-card__function {
+        overflow: hidden;
+        white-space: nowrap;
+        text-overflow: ellipsis;
+    }
+}
 
 // Case（事例）1次一覧（taxonomy-case_sector.php）：絞り込みボタン・選択中の条件のチップ・見出し
 .case-insights {
@@ -4054,7 +4076,7 @@ body:has(> .rd-children) {
     }
 
     // 絞り込み中の表示
-    // ・絞り込みボタン：絞り込み中は黒いボタンにして、選択中の条件の数を白い丸で表示
+    // ・絞り込みボタン：絞り込み中は黒いボタン、選択中の条件の数を白い丸で表示
     // ・選択中の条件のチップ：右寄せで並べ、× を押すとその条件を外す
     .filter_btn.is-filtered {
         background-color: var(--main-color);
@@ -4251,7 +4273,7 @@ body:has(> .rd-children) {
         height: 48px;
         padding: 0 16px;
         border-radius: 12px;
-        font-size: 1.6rem; // デザインどおり16px
+        font-size: 1.6rem;
         line-height: 1;
     }
 
@@ -4314,7 +4336,7 @@ body:has(> .rd-children) {
         }
     }
 
-    // 情報欄のリンク（サービス → サービス紹介ページ）。デザインに合わせて下線を付ける
+    // 情報欄のリンク（サービス）
     .case-post-info__row dd a {
         text-decoration: underline;
 
@@ -4327,7 +4349,6 @@ body:has(> .rd-children) {
 // Case 以外のページに表示する「事例」セクション（template-parts/case/related-section.php）
 // デザイン：pennyshot_case.png（見出し・カード4件・もっと見るボタン）
 .case-related {
-    // .section-archive の上の余白（60px）は付けず、.section の上下の余白（PC 100px・SP 60px）だけにする
     margin-top: 0;
 
     .case-related__more {

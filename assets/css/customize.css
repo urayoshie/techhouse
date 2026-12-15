@@ -838,6 +838,21 @@
   }
 }
 
+.media-profile {
+  margin-bottom: 0;
+}
+.media-profile__img img {
+  margin-bottom: 0 !important;
+}
+.media-profile__name {
+  font-size: 2rem;
+}
+@media (max-width: 768px) {
+  .media-profile__name {
+    font-size: 1.6rem;
+  }
+}
+
 /*----------------------------------------------------------*/
 /* メディア投稿ページ固有 */
 /*----------------------------------------------------------*/
@@ -3529,6 +3544,9 @@ body:has(> .rd-children) {
   }
 }
 
+/*----------------------------------------------------------*/
+/* CASEページ固有 */
+/*----------------------------------------------------------*/
 .case-card .case-card__terms {
   padding-top: 8px;
   border-top: solid 1px #CCCCCC;
@@ -3538,6 +3556,11 @@ body:has(> .rd-children) {
 .case-card .case-card__service,
 .case-card .case-card__function {
   font-size: 1.2rem;
+}
+.case-card .case-card__function {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
 }
 
 .case-insights .filter_btn {
